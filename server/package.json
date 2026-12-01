@@ -29,6 +29,6 @@
     "pino-pretty": "^13.2.0",
     "shared-types": "*",
     "socket.io": "^4.8.4",
-    "xstate": "^5.33.3"
+    "xstate": "^5.33.4"
   }
 }
