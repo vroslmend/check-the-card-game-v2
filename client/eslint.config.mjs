@@ -18,6 +18,11 @@ const eslintConfig = [
     ignores: ["**/node_modules/**", ".next/**", "out/**", "next-env.d.ts"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
+    // A package another one happens to install still resolves, until the day it
+    // does not. Everything imported has to be declared in client/package.json.
+    rules: { "import/no-extraneous-dependencies": "error" },
+  },
 ];
 
 export default eslintConfig;

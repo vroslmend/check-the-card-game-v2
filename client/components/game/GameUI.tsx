@@ -10,7 +10,7 @@ import { GameBoard } from "@/components/game/GameBoard";
 import { GameLobby } from "@/components/game/GameLobby";
 import LoadingOrError from "@/components/layout/LoadingOrError";
 import { RejoinModal } from "@/components/modals/RejoinModal";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import CardAnimationRoot from "@/components/cards/CardAnimationRoot";
 import { GameStage } from "shared-types";
 import { useGameSounds } from "@/components/game/useGameSounds";
