@@ -1,4 +1,4 @@
-import { LayoutGroup } from "framer-motion";
+import { LayoutGroup } from "motion/react";
 import React from "react";
 
 export default function CardAnimationRoot({

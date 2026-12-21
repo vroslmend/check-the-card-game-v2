@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { PlayingCard } from "../cards/PlayingCard";
 import { CardFlight } from "../cards/CardFlight";
 import { CARD_RING_GEOMETRY } from "../cards/cardRing";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   Eye,
   ArrowLeftRight,

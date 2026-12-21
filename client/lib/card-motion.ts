@@ -1,4 +1,4 @@
-import type { Transition } from "framer-motion";
+import type { Transition } from "motion/react";
 
 // Shared card-travel choreography ("lift-travel-place"): eases out of the
 // origin slowly, travels fast, settles slowly into the destination. Applied

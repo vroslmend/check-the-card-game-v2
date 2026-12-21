@@ -14,7 +14,7 @@ import {
   AnimatePresence,
   useReducedMotion,
   type Variants,
-} from "framer-motion";
+} from "motion/react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { PublicCard } from "shared-types";
 import { PlayingCard } from "./PlayingCard";
 import { cn } from "@/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { cardTravelTransition } from "@/lib/card-motion";
 import { Equal, Lock } from "lucide-react";
 
