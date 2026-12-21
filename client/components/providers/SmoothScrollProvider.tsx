@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactLenis, type LenisRef } from "lenis/react";
-import { cancelFrame, frame, type FrameData } from "framer-motion";
+import { cancelFrame, frame, type FrameData } from "motion/react";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";

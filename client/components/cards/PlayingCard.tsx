@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { Card } from "shared-types";
 import { CardRank } from "shared-types";
 import { CardBack } from "@/components/cards/CardBack";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
 
 const PlayingCardRenderer = ({ card }: { card: Card }) => {

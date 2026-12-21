@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "motion/react";
 import { ChevronDown, Crown } from "lucide-react";
 import { type Player, PlayerStatus } from "shared-types";
 import {

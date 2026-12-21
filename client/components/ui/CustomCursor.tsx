@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { motion, useSpring, useMotionValue, Variants } from "framer-motion";
+import { motion, useSpring, useMotionValue, Variants } from "motion/react";
 import { useCursor } from "@/components/providers/CursorProvider";
 import type { CursorVariant } from "@/components/providers/CursorProvider";
 import { useTheme } from "next-themes";
