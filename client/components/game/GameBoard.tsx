@@ -12,7 +12,7 @@ import { GameStage, PlayerActionType, type PublicCard } from "shared-types";
 import { cn } from "@/lib/utils";
 import { ActionController } from "./ActionController";
 import { ActionControllerView } from "./ActionControllerView";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RoundSummary } from "./RoundSummary";
 import { GameHeader } from "./GameHeader";
 import SidePanel from "@/components/layout/SidePanel";

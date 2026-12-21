@@ -46,7 +46,7 @@ jobs:
         run: npm run verify
 
       # Typechecking proves the server compiles, not that it runs. This catches
-      # a throw on startup or a broken module-alias mapping.
+      # a throw on startup, or a shared-types import that does not resolve.
       - name: Server starts and answers /health
         run: |
           node server/dist/index.js &
