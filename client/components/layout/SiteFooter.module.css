@@ -1,0 +1,277 @@
+/* The cards sit across the footer's top edge and are dealt from beyond its
+   right one. Clip, not hidden: hidden would also cut the part above the edge. */
+.footer {
+  container-type: inline-size;
+  overflow-x: clip;
+}
+
+/* Everything around the hand is spaced from these. The stacked layout is the
+   base, and the side by side one starts where the names fit beside the cards. */
+.layout {
+  --card: min((100cqw - 64px) / 3, 150px);
+  --gap: 10px;
+  --overlap: 40px;
+
+  display: grid;
+  justify-items: center;
+  padding: 0 1.25rem 1.5rem;
+  text-align: center;
+}
+
+.hand {
+  display: flex;
+  gap: var(--gap);
+  margin-top: calc(var(--overlap) * -1);
+}
+
+.credit {
+  max-width: 100%;
+  margin-top: 1.875rem;
+}
+
+.names {
+  font-size: 1.8125rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.75rem;
+  margin-top: 0.625rem;
+}
+
+/* Padding gives a finger 44px without moving the text. */
+.link {
+  display: inline-block;
+  padding: 0.625rem 0;
+  text-decoration: underline 2px hsl(var(--hairline));
+  text-underline-offset: 0.3em;
+  transition: text-decoration-color 0.2s;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+.smallPrint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.125rem 1.25rem;
+  margin-top: 1.5rem;
+  white-space: nowrap;
+}
+
+@container (max-width: 350px) {
+  .names {
+    font-size: 1.5rem;
+  }
+}
+
+@container (min-width: 640px) {
+  .layout {
+    padding-inline: 2rem;
+  }
+}
+
+@container (min-width: 801px) {
+  .layout {
+    --card: 132px;
+    --gap: 12px;
+    --overlap: 42px;
+
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    justify-items: start;
+    column-gap: 2rem;
+    text-align: left;
+  }
+
+  .hand {
+    grid-area: 1 / 2;
+  }
+
+  .credit {
+    grid-area: 1 / 1;
+    margin-top: 0;
+    padding-top: 2.25rem;
+  }
+
+  .names {
+    font-size: 2rem;
+  }
+
+  .links {
+    justify-content: flex-start;
+  }
+
+  .smallPrint {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 2.25rem;
+  }
+}
+
+@container (min-width: 1061px) {
+  .layout {
+    --card: 172px;
+    --gap: 18px;
+    --overlap: 64px;
+
+    column-gap: 3rem;
+  }
+
+  .credit {
+    padding-top: 2.625rem;
+  }
+
+  .names {
+    font-size: 2.625rem;
+  }
+
+  .smallPrint {
+    margin-top: 2.75rem;
+  }
+}
+
+/* A hand somebody put down, not a row of tiles. */
+.card {
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  font-size: calc(var(--card) * 0.2);
+}
+
+.card:nth-child(1) {
+  rotate: -3deg;
+  translate: 0 4px;
+}
+
+.card:nth-child(2) {
+  rotate: 1.5deg;
+  translate: 0 -5px;
+}
+
+.card:nth-child(3) {
+  rotate: -1.5deg;
+  translate: 0 3px;
+}
+
+.lift {
+  position: relative;
+  height: 100%;
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--card) * 0.075);
+  box-shadow: 0 6px 18px hsl(0 0% 0% / 0.22);
+}
+
+.back > * {
+  border-radius: inherit;
+}
+
+.index {
+  position: absolute;
+  top: 6%;
+  left: 8%;
+  width: 17%;
+  text-align: center;
+  line-height: 0.9;
+}
+
+.suit {
+  display: block;
+  margin-top: 0.12em;
+  font-size: 0.85em;
+}
+
+.lowerIndex {
+  inset: auto 8% 6% auto;
+  rotate: 180deg;
+}
+
+.signature {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -9deg;
+}
+
+.swap {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.swap > * {
+  grid-area: 1 / 1;
+  transition: translate 0.35s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+.swap > :last-child {
+  translate: 0 110%;
+}
+
+.crafted:hover .swap > :first-child {
+  translate: 0 -110%;
+}
+
+.crafted:hover .swap > :last-child {
+  translate: 0 0;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: scale 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .lift {
+    transition: translate 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .card:hover .lift {
+    translate: 0 -10px;
+  }
+}
+
+/* The game's own card travel, then a flat turn like PlayingCard's: Firefox
+   shows seams on cards turned in 3D. */
+.dealt {
+  animation: deal 0.65s cubic-bezier(0.55, 0.06, 0.19, 0.98) backwards;
+  animation-delay: calc(var(--i) * 170ms);
+}
+
+.back {
+  animation: turnAway 0.22s ease-in forwards;
+  animation-delay: calc(780ms + var(--i) * 280ms);
+}
+
+.face {
+  animation: turnUp 0.24s ease-out backwards;
+  animation-delay: calc(1000ms + var(--i) * 280ms);
+}
+
+@keyframes deal {
+  from {
+    transform: translate(110cqw, 90px) rotate(38deg);
+  }
+}
+
+@keyframes turnAway {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes turnUp {
+  from {
+    transform: scaleX(0);
+  }
+}
