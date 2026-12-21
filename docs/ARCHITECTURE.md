@@ -150,7 +150,7 @@ The client has its own copies of the two peek lengths, in `uiMachine.ts` and aga
 
 `npm run probe` plays in a real browser and reports whether each view fits and every control can be reached. It sits outside the workspaces, so a deploy never installs a browser. CI runs it as the Browser probe job, which is not required to merge.
 
-The client has no checks beyond that. [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57) tracks what is left.
+The client has one check beyond that, `scripts/check-invite-prompt-drop.mjs`, which runs the real `uiMachine` against a real server. [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57) tracks what is left.
 
 ## 11. Where the two halves run
 
