@@ -498,10 +498,16 @@ const baseTurnStateNode = {
                     playerId,
                   });
                 } else {
+                  // Not slot 0, which is empty once a match has taken its
+                  // card. The swap would be refused, and since this timer
+                  // fires once, the turn would never end.
                   enqueue.raise({
                     type: PlayerActionType.SWAP_AND_DISCARD,
                     playerId,
-                    payload: { handCardIndex: 0 },
+                    payload: {
+                      handCardIndex:
+                        context.players[playerId].hand.findIndex(Boolean),
+                    },
                   });
                 }
               },

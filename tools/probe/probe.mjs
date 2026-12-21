@@ -151,6 +151,26 @@ const skipAnyAbility = async (player) => {
   }
 };
 
+/** The same for the browser's own seat, which has no socket here to send a skip
+ *  down, so it presses the button. `watcher` is any bot, to follow the state. */
+const skipBrowserAbility = async (page, watcher) => {
+  for (let guard = 0; guard < 6; guard++) {
+    if (watcher.state?.turnPhase !== "ABILITY") return;
+    await page
+      .getByRole("button", { name: /^skip (peek|swap)$/i })
+      .click({ timeout: 3000 })
+      .catch(() => {});
+    await watcher
+      .waitFor((s) => s.turnPhase !== "ABILITY", "the ability to clear", 1000)
+      .catch(() => {});
+  }
+  if (watcher.state?.turnPhase === "ABILITY") {
+    throw new Error(
+      "the browser could not decline its ability in six attempts",
+    );
+  }
+};
+
 /** Builds the game up to `at` and returns the browser page sitting in it. */
 const drive = async (page, opts) => {
   const bots = [];
@@ -344,13 +364,17 @@ const drive = async (page, opts) => {
           .click({ timeout: 8000 })
           .catch(() => {});
       }
+      // Discarding a King, Queen or Jack holds the turn open for its ability.
       await host
         .waitFor(
-          (s) => s.currentPlayerId !== observedId,
+          (s) => s.currentPlayerId !== observedId || s.turnPhase === "ABILITY",
           "the turn to move on",
           6000,
         )
         .catch(() => {});
+      if (host.state?.currentPlayerId === observedId) {
+        await skipBrowserAbility(page, host);
+      }
     }
     await host.waitFor(
       (s) => s.gameStage === "SCORING" || s.gameStage === "GAMEOVER",
