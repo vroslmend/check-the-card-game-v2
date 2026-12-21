@@ -977,7 +977,13 @@ export const uiMachine = setup({
           actions: ["markActionPending", "emitSkipAbilityStage"],
         },
         CLEANUP_EXPIRED_CARDS: { actions: "cleanupExpiredVisibleCards" },
-        DISCONNECT: { target: ".disconnected" },
+        // Without a seat there is nothing to rejoin, and trying ends on the
+        // landing page. The name prompt sits a drop out, and a join that was
+        // on its way fails by itself and goes back to the prompt.
+        DISCONNECT: {
+          target: ".disconnected",
+          guard: ({ context }) => !!context.localPlayerId,
+        },
         // A move nobody answered means the board is dead even though the
         // socket still claims otherwise. Re-run the handshake instead of
         // leaving the player pressing a button that does nothing. Guarded on
@@ -1169,8 +1175,8 @@ export const uiMachine = setup({
           on: {
             CONNECT: [
               {
-                // No session to rejoin with (e.g. the join prompt) — just
-                // resume routing instead of invoking a doomed rejoin.
+                // No session to rejoin with, so resume routing instead of
+                // invoking a doomed rejoin.
                 target: "routing",
                 guard: ({ context }) => !context.localPlayerId,
                 actions: "resetReconnectionAttempts",
