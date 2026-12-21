@@ -3,6 +3,7 @@ import {
   assign,
   fromPromise,
   assertEvent,
+  cancel,
   emit,
   and,
   not,
@@ -67,6 +68,9 @@ const LOBBY_DISCONNECT_TIMEOUT_MS = parseInt(
   process.env.LOBBY_DISCONNECT_TIMEOUT_MS || "120000",
   10,
 );
+// Raising the same id twice leaves both timers running, so a player coming back
+// has to cancel theirs or it cuts their next absence short.
+const lobbyDropTimerId = (playerId: PlayerId) => `lobbyDrop:${playerId}`;
 // A host whose connection drops after the game starts keeps the seat this long,
 // so a refresh or a network blip does not cost them the lobby.
 const HOST_DISCONNECT_GRACE_MS = parseInt(
@@ -2254,6 +2258,7 @@ export const gameMachine = setup({
     // current turn continues on its already-running ordinary deadline.
     PLAYER_RECONNECTED: {
       actions: [
+        cancel(({ event }) => lobbyDropTimerId(event.playerId)),
         "markPlayerAsConnected",
         "settleHostSeatOnReturn",
         "broadcastGameState",
@@ -2314,13 +2319,15 @@ export const gameMachine = setup({
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
             "broadcastGameState",
-            raise(
-              ({ event }) => ({
-                type: "LOBBY_DISCONNECT_TIMEOUT" as const,
-                playerId: event.playerId,
-              }),
-              { delay: LOBBY_DISCONNECT_TIMEOUT_MS },
-            ),
+            enqueueActions(({ event, enqueue }) => {
+              enqueue.raise(
+                { type: "LOBBY_DISCONNECT_TIMEOUT", playerId: event.playerId },
+                {
+                  id: lobbyDropTimerId(event.playerId),
+                  delay: LOBBY_DISCONNECT_TIMEOUT_MS,
+                },
+              );
+            }),
           ],
         },
         LOBBY_DISCONNECT_TIMEOUT: {
