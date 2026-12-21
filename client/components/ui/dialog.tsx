@@ -120,7 +120,12 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn(
+        // Dialogs move focus here so a screen reader starts at the title. It
+        // is not a control, so it draws no focus ring.
+        "text-lg leading-none font-semibold outline-none",
+        className,
+      )}
       {...props}
     />
   );
