@@ -4,6 +4,12 @@
 export type PlayerId = string;
 export type GameId = string;
 
+// The table sizes a game can be created with. The server clamps to these, and the
+// seat picker and the landing page schema read them. Copy states the range by hand
+// in client/lib/site.ts, client/app/page.tsx and the rules page, so change it too.
+export const MIN_SEATS = 2;
+export const MAX_SEATS = 6;
+
 // ================================================================================================
 //                                      GAME ENUMERATIONS
 // ================================================================================================
@@ -91,7 +97,8 @@ export interface Player {
   isLocked: boolean;
   score: number;
   isConnected: boolean;
-  /** True when the player was dropped for failing to reconnect in time. */
+  /** True when the player is sitting this round out after timing out or being
+   *  disconnected when it was dealt. */
   forfeited?: boolean;
   pendingDrawnCard: { card: PublicCard; source: "deck" | "discard" } | null;
 }
@@ -216,7 +223,6 @@ export interface ServerToClientEvents {
   [SocketEventName.GAME_STATE_UPDATE]: (
     gameState: ClientCheckGameState,
   ) => void;
-  [SocketEventName.SERVER_LOG_ENTRY]: (logMessage: RichGameLogMessage) => void;
   [SocketEventName.INITIAL_PEEK_INFO]: (data: { hand: Card[] }) => void;
   [SocketEventName.ABILITY_PEEK_RESULT]: (payload: {
     /** Every card of one confirmed peek, in one message, so all its flips
@@ -228,7 +234,6 @@ export interface ServerToClientEvents {
       cardIndex: number;
     }>;
   }) => void;
-  [SocketEventName.INITIAL_LOGS]: (logs: RichGameLogMessage[]) => void;
   [SocketEventName.ERROR_MESSAGE]: (error: { message: string }) => void;
   [SocketEventName.NEW_CHAT_MESSAGE]: (chatMessage: ChatMessage) => void;
   [SocketEventName.SEAT_CLAIMED_ELSEWHERE]: () => void;
@@ -272,8 +277,6 @@ export enum SocketEventName {
   SEND_CHAT_MESSAGE = "SEND_CHAT_MESSAGE",
   INITIAL_PEEK_INFO = "INITIAL_PEEK_INFO",
   ABILITY_PEEK_RESULT = "ABILITY_PEEK_RESULT",
-  SERVER_LOG_ENTRY = "SERVER_LOG_ENTRY",
-  INITIAL_LOGS = "INITIAL_LOGS",
   NEW_CHAT_MESSAGE = "NEW_CHAT_MESSAGE",
   /** Sent to a client whose seat has just been claimed by another one, so it
    *  can say so instead of freezing. Only ever reaches a socket that is still

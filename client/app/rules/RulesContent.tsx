@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { motion, MotionConfig, type Variants } from "framer-motion";
+import { motion, MotionConfig, type Variants } from "motion/react";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { ReactNode } from "react";

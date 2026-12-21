@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -22,6 +22,7 @@ export function JoinGameModal({
   isModalOpen,
   setIsModalOpen,
 }: JoinGameModalProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [gameId, setGameId] = useState("");
   const [playerName, setPlayerName] = useState(() => {
     if (typeof localStorage !== "undefined") {
@@ -67,14 +68,16 @@ export function JoinGameModal({
     }
   };
 
-  const resetAndClose = (open: boolean) => {
-    setStep(1);
-    setIsModalOpen(open);
-  };
-
   return (
-    <Dialog open={isModalOpen} onOpenChange={resetAndClose}>
+    <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
       <DialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          titleRef.current?.focus();
+        }}
+        // Runs once the dialog has left the screen. Going back to the first
+        // step any sooner shows it changing step while it fades out.
+        onCloseAutoFocus={() => setStep(1)}
         onInteractOutside={(e) => {
           if (isLoading) e.preventDefault();
         }}
@@ -83,7 +86,11 @@ export function JoinGameModal({
         <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
           Join a table · step {step} of 2
         </p>
-        <DialogTitle className="mt-2 text-3xl font-extrabold tracking-tight text-ink">
+        <DialogTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className="mt-2 text-3xl font-extrabold tracking-tight text-ink"
+        >
           Join a game
         </DialogTitle>
         <DialogDescription className="mt-2 text-sm leading-relaxed text-ink-muted">
@@ -110,12 +117,12 @@ export function JoinGameModal({
                 </label>
                 <input
                   id="player-name"
+                  type="text"
                   value={playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
                   placeholder="Enter your name"
                   onKeyDown={onKeyDown}
                   autoComplete="off"
-                  autoFocus
                   maxLength={20}
                   className="mt-2 h-12 w-full rounded-full border border-hairline bg-surface px-5 text-base text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-accent"
                 />

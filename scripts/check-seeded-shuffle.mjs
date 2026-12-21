@@ -7,19 +7,15 @@
 //
 // Run from the repo root, after npm run build:server-deps.
 
+import { createReport } from "./lib/report.mjs";
+
 const { createDeck, shuffleDeck } =
   await import("../server/dist/lib/deck-utils.js");
 const { createSeededRng } = await import("../server/dist/lib/rng.js");
 const { gameMachine } = await import("../server/dist/game-machine.js");
 const { createActor } = await import("xstate");
 
-let failures = 0;
-const check = (name, passed, detail = "") => {
-  console.log(
-    `  ${passed ? "PASS" : "FAIL"}  ${name}${detail && `  ${detail}`}`,
-  );
-  if (!passed) failures++;
-};
+const { check, finish } = createReport();
 
 const dealWith = (seed) => {
   const rng = createSeededRng(seed);
@@ -50,6 +46,21 @@ check(
   new Set(a.map((x) => `${x.rank}${x.suit}`)).size === 52,
 );
 
+// Ids reach every client on face-down cards, so an id that belongs to the same
+// card in every seeded game names that card.
+const idsByCard = (seed) =>
+  new Map(
+    createDeck(createSeededRng(seed)).map((x) => [`${x.rank}${x.suit}`, x.id]),
+  );
+const seedOne = idsByCard(1);
+const seedTwo = idsByCard(2);
+const repeated = [...seedOne].filter(([card, id]) => seedTwo.get(card) === id);
+check(
+  "a card's id does not say which card it is",
+  repeated.length === 0,
+  `${repeated.length} of 52 ids repeat across seeds`,
+);
+
 // Unseeded is what production runs. If this ever starts passing, the default
 // stopped being random and every game deals the same cards.
 const u1 = fingerprint(shuffleDeck(createDeck()));
@@ -75,8 +86,7 @@ check(
   seq(seedOf({ gameId: "g4" })) !== seq(seedOf({ gameId: "g5" })),
 );
 
-if (failures > 0) {
-  console.error(`\n${failures} check(s) failed.`);
-  process.exit(1);
-}
-console.log("\nAll seeded randomness checks passed.");
+finish({
+  passed: () => "\nAll seeded randomness checks passed.",
+  failed: (failures) => `\n${failures} check(s) failed.`,
+});

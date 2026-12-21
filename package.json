@@ -29,6 +29,7 @@
     "build:client": "npm run build -w client",
     "build:shared": "npm run build -w shared-types",
     "lint": "npm run lint -w client",
+    "test": "node scripts/run-checks.mjs",
     "check:majors": "node scripts/check-dependency-majors.mjs",
     "check:commits": "node scripts/check-commit-style.mjs",
     "check:seed": "node scripts/check-seeded-shuffle.mjs",
@@ -37,13 +38,18 @@
     "check:totals": "node scripts/check-series-totals.mjs",
     "check:peek": "node scripts/check-short-peek.mjs",
     "check:rejoin": "node scripts/check-rejoin-ownership.mjs",
+    "check:disconnect": "node scripts/check-disconnect-forfeit.mjs",
+    "check:departure": "node scripts/check-host-departure.mjs",
+    "check:rematch": "node scripts/check-rematch-tally.mjs",
     "check:refused": "node scripts/check-refused-action-answered.mjs",
     "check:malformed": "node scripts/check-malformed-payload.mjs",
     "check:chat": "node scripts/check-chat-retention.mjs",
+    "check:limits": "node scripts/check-resource-limits.mjs",
+    "check:origins": "node scripts/check-origin-admission.mjs",
     "probe": "node tools/probe/probe.mjs",
     "probe:install": "cd tools/probe && npm install && npx playwright install chromium",
     "typecheck": "tsc --noEmit -p shared-types/tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p client/tsconfig.json",
-    "verify": "npm run check:majors && npm run check:commits && npm run build:shared && npm run typecheck && npm run lint && npm run format:check && npm run build:server && npm run check:seed && npm run check:hidden && npm run check:penalty && npm run check:totals && npm run check:peek && npm run check:rejoin && npm run check:refused && npm run check:malformed && npm run check:chat && npm run build:client",
+    "verify": "npm run check:majors && npm run check:commits && npm run build:shared && npm run typecheck && npm run lint && npm run format:check && npm run build:server && npm test && npm run build:client",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "start:server": "npm start -w server",
@@ -53,7 +59,7 @@
     "start": "concurrently \"npm:start:client\" \"npm:start:server\""
   },
   "devDependencies": {
-    "concurrently": "^9.2.4",
-    "prettier": "3.9.6"
+    "concurrently": "^9.2.5",
+    "prettier": "3.10.3"
   }
 }

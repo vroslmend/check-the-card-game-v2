@@ -25,7 +25,12 @@ import {
   SocketEventName,
   PlayerStatus,
 } from "shared-types";
-import { createDeck, shuffleDeck } from "./lib/deck-utils.js";
+import {
+  createDeck,
+  rebuildDeck,
+  scoreHand,
+  shuffleDeck,
+} from "./lib/deck-utils.js";
 import { createSeededRng, systemRng } from "./lib/rng.js";
 import logger from "./lib/logger.js";
 // Side-effect import required so TS can name the machine's inferred guard
@@ -49,12 +54,6 @@ const MATCHING_STAGE_DURATION_MS = parseInt(
 );
 const MAX_PLAYERS = parseInt(process.env.MAX_PLAYERS || "4", 10);
 const CARDS_PER_PLAYER = parseInt(process.env.CARDS_PER_PLAYER || "4", 10);
-// 120s: phone screen-locks routinely exceed 30s, and the socket layer's
-// connection-state recovery window is 2 minutes — forfeit only after that.
-const RECONNECT_TIMEOUT_MS = parseInt(
-  process.env.RECONNECT_TIMEOUT_MS || "120000",
-  10,
-);
 // Match the in-game reconnect grace (and the socket recovery window): a lobby
 // should survive a brief blip — a phone screen-lock or network hiccup routinely
 // exceeds a few seconds — and only evict a waiting player after the same 2min
@@ -62,11 +61,26 @@ const RECONNECT_TIMEOUT_MS = parseInt(
 // (Note: this only governs eviction of a DISCONNECTED player; a still-connected
 // idle lobby never tears down. Platform-level spindown is a separate, infra
 // concern — see the /health endpoint and hosting tier.)
+// A lobby keeps a disconnected seat for the same grace period before removing
+// it. In-game seats are handled by the ordinary turn deadline instead.
 const LOBBY_DISCONNECT_TIMEOUT_MS = parseInt(
   process.env.LOBBY_DISCONNECT_TIMEOUT_MS || "120000",
   10,
 );
-const ABILITY_PEEK_VIEW_DURATION_MS = 5000;
+// A host whose connection drops after the game starts keeps the seat this long,
+// so a refresh or a network blip does not cost them the lobby.
+const HOST_DISCONNECT_GRACE_MS = parseInt(
+  process.env.HOST_DISCONNECT_GRACE_MS || "30000",
+  10,
+);
+const ABILITY_PEEK_VIEW_DURATION_MS = parseInt(
+  process.env.ABILITY_PEEK_VIEW_DURATION_MS || "5000",
+  10,
+);
+const SCORING_DURATION_MS = parseInt(
+  process.env.SCORING_DURATION_MS || "5000",
+  10,
+);
 // Rules 7: a player whose hand reaches this size via failed-match penalties is
 // disqualified from the round (locked, revealed at scoring, cannot win).
 const MAX_HAND_SIZE = parseInt(process.env.MAX_HAND_SIZE || "8", 10);
@@ -92,21 +106,81 @@ const createLogEntry = (
   ...data,
 });
 
-const cardScoreValues: Record<CardRank, number> = {
-  [CardRank.Ace]: -1,
-  [CardRank.Two]: 2,
-  [CardRank.Three]: 3,
-  [CardRank.Four]: 4,
-  [CardRank.Five]: 5,
-  [CardRank.Six]: 6,
-  [CardRank.Seven]: 7,
-  [CardRank.Eight]: 8,
-  [CardRank.Nine]: 9,
-  [CardRank.Ten]: 10,
-  [CardRank.Jack]: 11,
-  [CardRank.Queen]: 12,
-  [CardRank.King]: 13,
+// Only the host can start a round, so the seat must go to someone present,
+// preferring players still in this round over anyone else connected.
+const findPresentSuccessor = (
+  context: GameContext,
+  departingId: PlayerId,
+): PlayerId | undefined => {
+  const isPresent = (id: PlayerId) =>
+    id !== departingId && !!context.players[id]?.isConnected;
+  return (
+    context.turnOrder.find(
+      (id) => isPresent(id) && !context.players[id]!.forfeited,
+    ) ?? Object.keys(context.players).find(isPresent)
+  );
 };
+
+// A dropped player receives the same window as everyone else, on their turn or
+// for an ability they won by matching. If they are still away when it ends,
+// freeze their hand and mark them out for this round. The seat remains in
+// `players` so the results sheet and series history can still show it, and
+// resetForNewRound decides whether it is dealt back in from the player's
+// current connection state.
+const forfeitAwayPlayer = (
+  context: GameContext,
+  playerId: PlayerId | null | undefined,
+): Partial<GameContext> => {
+  const player = playerId ? context.players[playerId] : undefined;
+  if (!playerId || !player || player.isConnected || player.forfeited) {
+    return {};
+  }
+
+  const connectedSurvivor = context.turnOrder.find(
+    (id) =>
+      id !== playerId &&
+      context.players[id]?.isConnected &&
+      !context.players[id]?.forfeited,
+  );
+
+  return {
+    players: {
+      ...context.players,
+      [playerId]: {
+        ...player,
+        forfeited: true,
+        isLocked: true,
+      },
+    },
+    gameMasterId:
+      context.gameMasterId === playerId
+        ? (connectedSurvivor ?? context.gameMasterId)
+        : context.gameMasterId,
+    turnDeadline: null,
+    log: [
+      ...context.log,
+      createLogEntry(context.gameId, {
+        message: `${getPlayerNameForLog(playerId, context.players)} was away when their time ran out and forfeited this round.`,
+        type: "public",
+        tags: ["system-message"],
+      }),
+    ],
+  };
+};
+
+const handHostSeatTo = (context: GameContext, successorId: PlayerId) => ({
+  gameMasterId: successorId,
+  hostAwaySince: null,
+  log: [
+    ...context.log,
+    createLogEntry(context.gameId, {
+      message: `${getPlayerNameForLog(successorId, context.players)} is now the host.`,
+      type: "public",
+      tags: ["system-message"],
+    }),
+  ],
+});
+
 const specialRanks = new Set([CardRank.King, CardRank.Queen, CardRank.Jack]);
 const abilityRanks = new Set([CardRank.King, CardRank.Queen, CardRank.Jack]);
 
@@ -238,7 +312,8 @@ type GameEvent =
   | { type: "PLAYER_DISCONNECTED"; playerId: PlayerId }
   | PlayerActionEvents
   | { type: "TIMER.PEEK_TO_SWAP"; sourceCardId: string }
-  | { type: "LOBBY_DISCONNECT_TIMEOUT"; playerId: PlayerId };
+  | { type: "LOBBY_DISCONNECT_TIMEOUT"; playerId: PlayerId }
+  | { type: "HOST_AWAY_TIMEOUT"; since: number };
 
 type EmittedEvent =
   | { type: "BROADCAST_GAME_STATE" }
@@ -332,15 +407,22 @@ const baseTurnStateNode = {
         "unsealDiscardPile",
         "broadcastGameState",
       ],
-      // Turn timer: an idle player auto-draws from the deck so the game
-      // can't stall on one connected-but-absent player.
+      // A connected-but-idle player auto-draws. A disconnected player gets the
+      // same ordinary window, then forfeits the round with their hand frozen.
       after: {
-        turnTimer: {
-          actions: raise(({ context }: { context: GameContext }) => ({
-            type: PlayerActionType.DRAW_FROM_DECK as const,
-            playerId: context.currentPlayerId!,
-          })) as any,
-        },
+        turnTimer: [
+          {
+            target: "endOfTurn",
+            guard: "isCurrentPlayerDisconnected",
+            actions: "forfeitDisconnectedCurrentPlayer",
+          },
+          {
+            actions: raise(({ context }: { context: GameContext }) => ({
+              type: PlayerActionType.DRAW_FROM_DECK as const,
+              playerId: context.currentPlayerId!,
+            })) as any,
+          },
+        ],
       },
       on: {
         [PlayerActionType.DRAW_FROM_DECK]: {
@@ -356,31 +438,11 @@ const baseTurnStateNode = {
       },
       always: [
         {
-          // The player whose turn just started is disconnected (they dropped
-          // earlier, while it was not yet their turn). Pause for recovery.
-          target: "#game.error",
-          guard: "isCurrentPlayerDisconnected",
-          actions: [
-            {
-              type: "enterErrorState",
-              params: ({ context }: { context: GameContext }) => ({
-                errorType: "NETWORK_ERROR" as const,
-                playerId: context.currentPlayerId!,
-              }),
-            },
-            "broadcastGameState",
-          ],
-        },
-        {
           // Rules 11.A: the draw pile is exhausted — rebuild it from the
           // discard pile (minus its top card) inline and play on. This is a
-          // normal game event, not an error: the old detour through
-          // #game.error tried to come back via #game.history, and a
-          // root-level history node never records anything (its parent, the
-          // machine root, never exits), so the "resume" silently landed in
-          // WAITING_FOR_PLAYERS and hard-locked the game. Targetless: the
-          // reshuffle refills the deck, the guard turns false, and DRAW
-          // continues with the deadline its entry already armed.
+          // normal game event. Targetless: the reshuffle refills the deck, the
+          // guard turns false, and DRAW continues with the deadline its entry
+          // already armed.
           guard: ({ context }: { context: GameContext }) =>
             context.deck.length === 0 && context.discardPile.length > 1,
           actions: ["reshuffleDiscardIntoDeck", "broadcastGameState"],
@@ -407,32 +469,51 @@ const baseTurnStateNode = {
         })),
         "broadcastGameState",
       ],
-      // Turn timer: deck draws are auto-discarded; discard-pile draws must be
-      // swapped (rules 6.A), so the first hand slot is used.
+      // Turn timer: a disconnected player forfeits before their pending card
+      // can be auto-played. Connected idle players auto-resolve as before.
       after: {
-        turnTimer: {
-          actions: enqueueActions(
-            ({ context, enqueue }: { context: GameContext; enqueue: any }) => {
-              const playerId = context.currentPlayerId;
-              const pending = playerId
-                ? context.players[playerId]?.pendingDrawnCard
-                : null;
-              if (!playerId || !pending) return;
-              if (pending.source === "deck") {
-                enqueue.raise({
-                  type: PlayerActionType.DISCARD_DRAWN_CARD,
-                  playerId,
-                });
-              } else {
-                enqueue.raise({
-                  type: PlayerActionType.SWAP_AND_DISCARD,
-                  playerId,
-                  payload: { handCardIndex: 0 },
-                });
-              }
-            },
-          ) as any,
-        },
+        turnTimer: [
+          {
+            target: "endOfTurn",
+            guard: "isCurrentPlayerDisconnected",
+            actions: "forfeitDisconnectedCurrentPlayer",
+          },
+          {
+            actions: enqueueActions(
+              ({
+                context,
+                enqueue,
+              }: {
+                context: GameContext;
+                enqueue: any;
+              }) => {
+                const playerId = context.currentPlayerId;
+                const pending = playerId
+                  ? context.players[playerId]?.pendingDrawnCard
+                  : null;
+                if (!playerId || !pending) return;
+                if (pending.source === "deck") {
+                  enqueue.raise({
+                    type: PlayerActionType.DISCARD_DRAWN_CARD,
+                    playerId,
+                  });
+                } else {
+                  // Not slot 0, which is empty once a match has taken its
+                  // card. The swap would be refused, and since this timer
+                  // fires once, the turn would never end.
+                  enqueue.raise({
+                    type: PlayerActionType.SWAP_AND_DISCARD,
+                    playerId,
+                    payload: {
+                      handCardIndex:
+                        context.players[playerId].hand.findIndex(Boolean),
+                    },
+                  });
+                }
+              },
+            ) as any,
+          },
+        ],
       },
       on: {
         [PlayerActionType.SWAP_AND_DISCARD]: {
@@ -462,18 +543,31 @@ const baseTurnStateNode = {
         })),
         "broadcastGameState",
       ],
-      // Turn timer: an unresolved ability fizzles. Re-entering arms a fresh
-      // timer for the next ability on the stack (if any).
+      // Turn timer: an unresolved ability fizzles. If its owner is away, whether
+      // or not it is their turn, that same ordinary deadline also marks the
+      // seat out for the round. Re-entering processes the next ability.
       after: {
-        turnTimer: {
-          target: "ability",
-          reenter: true,
-          actions: ["fizzleTopAbility", "broadcastGameState"],
-        },
+        turnTimer: [
+          {
+            target: "ability",
+            reenter: true,
+            guard: "isAbilityOwnerDisconnected",
+            actions: [
+              "forfeitDisconnectedAbilityOwner",
+              "fizzleTopAbility",
+              "broadcastGameState",
+            ],
+          },
+          {
+            target: "ability",
+            reenter: true,
+            actions: ["fizzleTopAbility", "broadcastGameState"],
+          },
+        ],
       },
       always: [
         {
-          guard: or(["isAbilityOwnerLocked", "isAbilityOwnerDisconnected"]),
+          guard: "isAbilityOwnerLocked",
           actions: ["fizzleTopAbility", "broadcastGameState"],
         },
         {
@@ -487,16 +581,14 @@ const baseTurnStateNode = {
             // Peek confirm / skip-peek: the ability STAYS on the stack and a
             // new decision window begins (the peek view, then the swap
             // selection). Re-enter so entry assigns a fresh turnDeadline and
-            // re-arms after(turnTimer) — acting resets the clock, the same
-            // model R7.3 gave DISCARD. The old targetless transition left
-            // the entry-armed timer running, so confirming a peek near the
-            // deadline got the ability fizzled mid-peek-view, or the swap
-            // stage squeezed into the window's leftovers (proven in
-            // .remember/repro-peek-swap.mjs). The pending delayed
-            // TIMER.PEEK_TO_SWAP raise is actor-scoped and survives the
-            // re-entry. Entry broadcasts, so no broadcast action here —
-            // emitPeekResults still runs first, preserving today's
-            // results-then-broadcast order.
+            // re-arms after(turnTimer): acting resets the clock, as it does
+            // for DISCARD. A targetless transition would leave the
+            // entry-armed timer running, so a peek confirmed near the deadline
+            // would fizzle mid-view or squeeze the swap stage into what was
+            // left of the window. The pending delayed TIMER.PEEK_TO_SWAP raise
+            // is actor-scoped and survives the re-entry. Entry broadcasts, so
+            // there is no broadcast action here, and emitPeekResults runs
+            // first so the results go out before that broadcast.
             guard: and([
               "isValidAbilityAction",
               ({ context, event }: { context: GameContext; event: any }) =>
@@ -595,6 +687,13 @@ const baseTurnStateNode = {
         },
       },
       always: [
+        {
+          // Rules 7: this has to beat the turn ending, or the survivor can be
+          // penalised out in the same window and a round with a winner has none.
+          guard: "tooFewActivePlayers",
+          target: "endOfTurn",
+          actions: assign({ matchingOpportunity: null, abilityStack: [] }),
+        },
         {
           guard: ({ context }: { context: GameContext }) =>
             (!context.matchingOpportunity ||
@@ -725,6 +824,8 @@ export const gameMachine = setup({
         connectedPlayers.length >= 2 && connectedPlayers.every((p) => p.isReady)
       );
     },
+    hasEnoughConnectedPlayers: ({ context }) =>
+      Object.values(context.players).filter((p) => p.isConnected).length >= 2,
     // Disconnected players count as ready so one dropout can't stall the peek phase forever.
     allPlayersReadyForPeek: ({ context }) =>
       context.turnOrder.every((id) => {
@@ -897,11 +998,11 @@ export const gameMachine = setup({
         context.checkDetails.finalTurnOrder.length
       );
     },
+    tooFewActivePlayers: ({ context }) =>
+      !context.checkDetails &&
+      context.turnOrder.filter((id) => !context.players[id]!.isLocked).length <
+        2,
     isDeckEmpty: ({ context }) => context.deck.length === 0,
-    isCurrentPlayer: ({ context, event }) => {
-      assertEvent(event, ["PLAYER_DISCONNECTED", PlayerActionType.LEAVE_GAME]);
-      return context.currentPlayerId === event.playerId;
-    },
     isInvalidMatchAttempt: ({ context, event }) => {
       assertEvent(event, PlayerActionType.ATTEMPT_MATCH);
       const {
@@ -928,8 +1029,10 @@ export const gameMachine = setup({
     },
     isAbilityOwnerDisconnected: ({ context }) => {
       const currentAbility = context.abilityStack.at(-1);
-      if (!currentAbility) return false;
-      return !context.players[currentAbility.playerId]?.isConnected;
+      return (
+        !!currentAbility &&
+        !context.players[currentAbility.playerId]?.isConnected
+      );
     },
     isCurrentPlayerDisconnected: ({ context }) =>
       !!context.currentPlayerId &&
@@ -1301,6 +1404,38 @@ export const gameMachine = setup({
     setNextPlayer: assign(({ context }) => {
       const { currentPlayerId, turnOrder } = context;
       if (!currentPlayerId) return {};
+
+      // A forfeited seat is removed only when its turn has fully ended. That
+      // lets this action preserve the normal clockwise successor calculation
+      // without keeping the disconnected player in a later round.
+      if (context.players[currentPlayerId]?.forfeited) {
+        const currentIndex = turnOrder.indexOf(currentPlayerId);
+        const newTurnOrder = turnOrder.filter((id) => id !== currentPlayerId);
+        if (newTurnOrder.length === 0) {
+          return {
+            turnOrder: newTurnOrder,
+            currentPlayerId: null,
+            currentTurnSegment: TurnPhase.DRAW,
+          };
+        }
+
+        let nextIndex =
+          currentIndex >= 0 ? currentIndex % newTurnOrder.length : 0;
+        let stop = newTurnOrder.length;
+        while (
+          stop > 0 &&
+          context.players[newTurnOrder[nextIndex]!]?.isLocked
+        ) {
+          nextIndex = (nextIndex + 1) % newTurnOrder.length;
+          stop--;
+        }
+        return {
+          turnOrder: newTurnOrder,
+          currentPlayerId: newTurnOrder[nextIndex]!,
+          currentTurnSegment: TurnPhase.DRAW,
+        };
+      }
+
       let nextIndex =
         (turnOrder.indexOf(currentPlayerId) + 1) % turnOrder.length;
       let stop = turnOrder.length;
@@ -1337,16 +1472,35 @@ export const gameMachine = setup({
     }),
     setNextPlayerInFinalTurns: assign(({ context }) => {
       if (!context.checkDetails) return {};
+      let finalTurnOrder = context.checkDetails.finalTurnOrder;
       let newIndex = context.checkDetails.finalTurnIndex;
+      const currentPlayerId = context.currentPlayerId;
+
+      // Keep the final-turn index aligned when the current disconnected seat
+      // forfeits. The index is moved back before the normal increment below,
+      // so the next seat is not skipped after filtering the forfeited player.
+      if (currentPlayerId && context.players[currentPlayerId]?.forfeited) {
+        const currentIndex = finalTurnOrder.indexOf(currentPlayerId);
+        if (currentIndex >= 0) {
+          finalTurnOrder = finalTurnOrder.filter(
+            (id) => id !== currentPlayerId,
+          );
+          newIndex = currentIndex - 1;
+        }
+      }
+
       do {
         newIndex++;
       } while (
-        newIndex < context.checkDetails.finalTurnOrder.length &&
-        context.players[context.checkDetails.finalTurnOrder[newIndex]!]
-          ?.isLocked
+        newIndex < finalTurnOrder.length &&
+        context.players[finalTurnOrder[newIndex]!]?.isLocked
       );
       return {
-        checkDetails: { ...context.checkDetails, finalTurnIndex: newIndex },
+        checkDetails: {
+          ...context.checkDetails,
+          finalTurnOrder,
+          finalTurnIndex: newIndex,
+        },
       };
     }),
     setCurrentPlayerInFinalTurns: assign(({ context }) => {
@@ -1538,11 +1692,7 @@ export const gameMachine = setup({
     calculateScores: assign(({ context }) => {
       const updatedPlayers = produce(context.players, (draft) => {
         for (const p of Object.values(draft)) {
-          const score = p.hand.reduce(
-            (acc, card) => acc + (card ? cardScoreValues[card.rank] : 0),
-            0,
-          );
-          p.score = score;
+          p.score = scoreHand(p.hand);
         }
       });
 
@@ -1553,13 +1703,16 @@ export const gameMachine = setup({
 
       // Disqualified players are revealed and scored but cannot win.
       const eligibleScores = Object.values(updatedPlayers)
-        .filter((p) => p.status !== PlayerStatus.DISQUALIFIED)
+        .filter((p) => !p.forfeited && p.status !== PlayerStatus.DISQUALIFIED)
         .map((p) => p.score);
       const minScore = Math.min(...eligibleScores);
       const maxScore = Math.max(...Object.values(playerScores));
       const winnerIds = Object.values(updatedPlayers)
         .filter(
-          (p) => p.status !== PlayerStatus.DISQUALIFIED && p.score === minScore,
+          (p) =>
+            !p.forfeited &&
+            p.status !== PlayerStatus.DISQUALIFIED &&
+            p.score === minScore,
         )
         .map((p) => p.id);
       const loserId =
@@ -1575,7 +1728,9 @@ export const gameMachine = setup({
       // you played, and a disqualified player still scored one.
       const nextPlayerTotals = { ...context.playerTotals };
       for (const [id, score] of Object.entries(playerScores)) {
-        nextPlayerTotals[id] = (nextPlayerTotals[id] ?? 0) + score;
+        if (!updatedPlayers[id]!.forfeited) {
+          nextPlayerTotals[id] = (nextPlayerTotals[id] ?? 0) + score;
+        }
       }
 
       return {
@@ -1592,21 +1747,29 @@ export const gameMachine = setup({
       };
     }),
     resetForNewRound: assign(({ context }) => {
+      const activeTurnOrder = Object.values(context.players)
+        .filter((p) => p.isConnected)
+        .map((p) => p.id);
+      const gameMasterIndex = activeTurnOrder.indexOf(context.gameMasterId!);
       const newDealerIndex =
-        (context.turnOrder.indexOf(context.gameMasterId!) + 1) %
-        context.turnOrder.length;
-      const newDealerId = context.turnOrder[newDealerIndex]!;
+        (Math.max(gameMasterIndex, -1) + 1) % activeTurnOrder.length;
+      const newDealerId = activeTurnOrder[newDealerIndex]!;
 
       const updatedPlayers = produce(context.players, (draft) => {
         for (const p of Object.values(draft)) {
+          const isActiveThisRound = p.isConnected;
           p.hand = [];
           p.isReady = false;
-          p.isLocked = false;
+          p.isLocked = !isActiveThisRound;
           p.hasCalledCheck = false;
           p.pendingDrawnCard = null;
           p.isDealer = p.id === newDealerId;
           p.status = PlayerStatus.WAITING;
           p.score = 0;
+          // A seat that is still away sits this round out. Reconnecting later
+          // restores the socket, but not round participation; the next reset
+          // deals the player back in automatically.
+          p.forfeited = !isActiveThisRound;
         }
       });
 
@@ -1618,6 +1781,7 @@ export const gameMachine = setup({
         abilityStack: [],
         checkDetails: null,
         gameover: null,
+        turnOrder: activeTurnOrder,
         currentPlayerId: newDealerId,
         currentTurnSegment: null,
         lastRoundLoserId: context.gameover?.loserId || null,
@@ -1630,7 +1794,9 @@ export const gameMachine = setup({
         log: [],
         // gameMasterId (the lobby host) is deliberately NOT reassigned here:
         // the host is stable for the lobby's lifetime and only changes when
-        // the host actually leaves (removePlayerAndHandleGM). It used to be
+        // the host leaves or stays away (removePlayerAndHandleGM in the lobby;
+        // handHostSeatTo and forfeitDisconnectedCurrentPlayer after the game
+        // starts). It used to be
         // overwritten with the rotated dealer, which handed the "Play Again"
         // control to the wrong player after round one.
         gameStage: GameStage.WAITING_FOR_PLAYERS,
@@ -1682,33 +1848,65 @@ export const gameMachine = setup({
           }
         : {};
     }),
-    // Deck exhaustion is handled inline in DRAW (Rules 11.A/11.B), so the
-    // pause-and-recover state only ever handles a disconnected current player.
-    enterErrorState: assign(
-      (
-        _,
-        params: {
-          errorType: "NETWORK_ERROR";
-          playerId?: PlayerId;
-        },
-      ) => ({
-        errorState: {
-          message: `Player ${params.playerId} has disconnected.`,
-          errorType: params.errorType,
-          affectedPlayerId: params.playerId,
-        },
-        // The game is paused; don't leave a stale countdown ticking on clients.
-        turnDeadline: null,
-      }),
+    // A host who presses Leave cannot rejoin, because the client deletes the
+    // reconnect token, so the seat moves now. With nobody present to take it,
+    // the grace is recorded as already spent so the first player back gets it.
+    handOffSeatOfLeavingHost: assign(({ context, event }) => {
+      assertEvent(event, PlayerActionType.LEAVE_GAME);
+      if (event.playerId !== context.gameMasterId) return {};
+      const successorId = findPresentSuccessor(context, event.playerId);
+      return successorId
+        ? handHostSeatTo(context, successorId)
+        : { hostAwaySince: Date.now() - HOST_DISCONNECT_GRACE_MS };
+    }),
+    markHostAway: enqueueActions(({ context, event, enqueue }) => {
+      assertEvent(event, "PLAYER_DISCONNECTED");
+      if (event.playerId !== context.gameMasterId) return;
+      const since = Date.now();
+      enqueue.assign({ hostAwaySince: since });
+      enqueue.raise(
+        { type: "HOST_AWAY_TIMEOUT", since },
+        { delay: HOST_DISCONNECT_GRACE_MS },
+      );
+    }),
+    // A host who returned and dropped again raised a second timer. `since`
+    // ties each timer to one absence, so the older one cannot cut the newer
+    // absence short.
+    handOffSeatOfAwayHost: assign(({ context, event }) => {
+      assertEvent(event, "HOST_AWAY_TIMEOUT");
+      const host = context.gameMasterId
+        ? context.players[context.gameMasterId]
+        : undefined;
+      if (!host || host.isConnected || context.hostAwaySince !== event.since) {
+        return {};
+      }
+      const successorId = findPresentSuccessor(context, host.id);
+      return successorId ? handHostSeatTo(context, successorId) : {};
+    }),
+    // Covers a grace that ran out while nobody else was connected: no timer is
+    // left to hand the seat on, so the first player back takes it.
+    settleHostSeatOnReturn: assign(({ context, event }) => {
+      assertEvent(event, "PLAYER_RECONNECTED");
+      if (typeof context.hostAwaySince !== "number") return {};
+      const host = context.gameMasterId
+        ? context.players[context.gameMasterId]
+        : undefined;
+      if (!host || host.isConnected) return { hostAwaySince: null };
+      if (Date.now() - context.hostAwaySince < HOST_DISCONNECT_GRACE_MS) {
+        return {};
+      }
+      const successorId = findPresentSuccessor(context, host.id);
+      return successorId ? handHostSeatTo(context, successorId) : {};
+    }),
+    forfeitDisconnectedCurrentPlayer: assign(({ context }) =>
+      forfeitAwayPlayer(context, context.currentPlayerId),
     ),
-    clearErrorState: assign({ errorState: null }),
+    forfeitDisconnectedAbilityOwner: assign(({ context }) =>
+      forfeitAwayPlayer(context, context.abilityStack.at(-1)?.playerId),
+    ),
     reshuffleDiscardIntoDeck: assign(({ context }) => {
-      const newDiscard = [...context.discardPile];
-      const topCard = newDiscard.pop();
       return {
-        deck: shuffleDeck(newDiscard, context.rng),
-        discardPile: topCard ? [topCard] : [],
-        errorState: null,
+        ...rebuildDeck(context.discardPile, context.lockedCardIds, context.rng),
         log: [
           ...context.log,
           createLogEntry(context.gameId, {
@@ -1736,11 +1934,11 @@ export const gameMachine = setup({
     }),
     setInitialPlayer: assign(({ context }) => {
       // Real-life rule: the winner of the previous round leads the next one.
-      // context.winnerId carries across resetForNewRound; fall back to seating
-      // order for the first-ever game (winnerId null) or if the prior winner
-      // has since left the table.
+      // context.winnerId carries across resetForNewRound; fall back to active
+      // seating order for the first-ever game or if the prior winner is no
+      // longer in this round's connected turn order.
       const winnerStillHere =
-        !!context.winnerId && !!context.players[context.winnerId];
+        !!context.winnerId && context.turnOrder.includes(context.winnerId);
       const firstPlayerId = winnerStillHere
         ? context.winnerId!
         : context.turnOrder[0]!;
@@ -1756,12 +1954,18 @@ export const gameMachine = setup({
 
       let tempDeck = [...context.deck];
       let tempDiscard = [...context.discardPile];
+      let tempLockedCardIds = context.lockedCardIds;
       let logMessageText = "";
 
       if (tempDeck.length === 0) {
-        const topCard = tempDiscard.pop();
-        tempDeck = shuffleDeck(tempDiscard, context.rng);
-        tempDiscard = topCard ? [topCard] : [];
+        const rebuilt = rebuildDeck(
+          context.discardPile,
+          context.lockedCardIds,
+          context.rng,
+        );
+        tempDeck = rebuilt.deck;
+        tempDiscard = rebuilt.discardPile;
+        tempLockedCardIds = rebuilt.lockedCardIds;
         logMessageText = `The discard pile was reshuffled. `;
       }
 
@@ -1823,6 +2027,7 @@ export const gameMachine = setup({
       return {
         deck: tempDeck,
         discardPile: tempDiscard,
+        lockedCardIds: tempLockedCardIds,
         players: updatedPlayers,
         // Highlight the slot the penalty card landed in for ALL players
         // (position only — the face stays hidden, like swaps/peeks). Clients
@@ -1844,113 +2049,6 @@ export const gameMachine = setup({
               }
             : context.matchingOpportunity,
         log: newLog,
-      };
-    }),
-    handleFailedRecovery: assign(({ context }) => {
-      const affectedPlayerId = context.errorState?.affectedPlayerId;
-      if (!affectedPlayerId || !context.players[affectedPlayerId]) {
-        return { errorState: null };
-      }
-
-      const newPlayers = { ...context.players } as Record<
-        PlayerId,
-        ServerPlayer
-      >;
-      newPlayers[affectedPlayerId] = {
-        ...newPlayers[affectedPlayerId]!,
-        forfeited: true,
-        isConnected: false,
-        isLocked: true,
-      };
-
-      const newTurnOrder = context.turnOrder.filter(
-        (id) => id !== affectedPlayerId,
-      );
-      let newCurrentPlayerId = context.currentPlayerId;
-
-      if (context.currentPlayerId === affectedPlayerId) {
-        const currentIndex = context.turnOrder.indexOf(
-          context.currentPlayerId!,
-        );
-        const nextIndex = (currentIndex + 1) % context.turnOrder.length;
-        newCurrentPlayerId =
-          context.turnOrder[nextIndex] === affectedPlayerId
-            ? null
-            : context.turnOrder[nextIndex]!;
-      }
-
-      const newLog = [
-        ...context.log,
-        createLogEntry(context.gameId, {
-          message: `${getPlayerNameForLog(affectedPlayerId, context.players)} did not reconnect and forfeited the game.`,
-          type: "public",
-          tags: ["system-message"],
-        }),
-      ];
-
-      if (newTurnOrder.length <= 1) {
-        const winnerId = newTurnOrder[0] ?? null;
-        // calculateScores never runs on this path — score the hands here so
-        // the end screen doesn't show zeros, and hand the game-master seat to
-        // a survivor so the Play Again button still exists for someone.
-        const playerScores: Record<PlayerId, number> = {};
-        for (const p of Object.values(newPlayers)) {
-          const score = p.hand.reduce(
-            (acc, card) => acc + (card ? cardScoreValues[card.rank] : 0),
-            0,
-          );
-          newPlayers[p.id] = { ...p, score };
-          playerScores[p.id] = score;
-        }
-        const nextPlayerWins = { ...context.playerWins };
-        if (winnerId) {
-          nextPlayerWins[winnerId] = (nextPlayerWins[winnerId] ?? 0) + 1;
-        }
-        const nextPlayerTotals = { ...context.playerTotals };
-        for (const [id, score] of Object.entries(playerScores)) {
-          nextPlayerTotals[id] = (nextPlayerTotals[id] ?? 0) + score;
-        }
-        return {
-          players: newPlayers,
-          turnOrder: newTurnOrder,
-          gameMasterId:
-            context.gameMasterId === affectedPlayerId && winnerId
-              ? winnerId
-              : context.gameMasterId,
-          gameStage: GameStage.GAMEOVER,
-          winnerId,
-          playerWins: nextPlayerWins,
-          playerTotals: nextPlayerTotals,
-          gameover: {
-            winnerIds: winnerId ? [winnerId] : [],
-            loserId: affectedPlayerId,
-            playerScores,
-          },
-          log: newLog,
-          errorState: null,
-        };
-      }
-
-      return {
-        players: newPlayers,
-        turnOrder: newTurnOrder,
-        currentPlayerId: newCurrentPlayerId,
-        // A forfeited game master must not keep the seat: START/PLAY_AGAIN/
-        // REMOVE are gameMaster-gated and would be permanently unavailable.
-        gameMasterId:
-          context.gameMasterId === affectedPlayerId
-            ? (newTurnOrder[0] ?? context.gameMasterId)
-            : context.gameMasterId,
-        checkDetails: context.checkDetails
-          ? {
-              ...context.checkDetails,
-              finalTurnOrder: context.checkDetails.finalTurnOrder.filter(
-                (id) => id !== affectedPlayerId,
-              ),
-            }
-          : null,
-        log: newLog,
-        errorState: null,
       };
     }),
     fizzleTopAbility: assign({
@@ -2066,8 +2164,6 @@ export const gameMachine = setup({
         { machine: "game", state: "GAMEOVER" },
         "Entered GAMEOVER state",
       ),
-    log_ENTER_ERROR: () =>
-      logger.info({ machine: "game", state: "error" }, "Entered ERROR state"),
     log_ENTER_TURN_DRAW: () =>
       logger.info({ machine: "game", substate: "DRAW" }, "Turn phase: DRAW"),
     log_ENTER_TURN_DISCARD: () =>
@@ -2100,6 +2196,7 @@ export const gameMachine = setup({
         TURN_TIMER_MS,
       );
     },
+    scoringDuration: SCORING_DURATION_MS,
   },
   actors: {
     peekTimer: fromPromise(
@@ -2111,9 +2208,6 @@ export const gameMachine = setup({
         new Promise((resolve) =>
           setTimeout(resolve, MATCHING_STAGE_DURATION_MS),
         ),
-    ),
-    reconnectTimer: fromPromise(
-      () => new Promise((resolve) => setTimeout(resolve, RECONNECT_TIMEOUT_MS)),
     ),
   },
 }).createMachine({
@@ -2128,6 +2222,7 @@ export const gameMachine = setup({
     discardPile: [],
     turnOrder: [],
     gameMasterId: null,
+    hostAwaySince: null,
     currentPlayerId: null,
     currentTurnSegment: null,
     gameStage: GameStage.WAITING_FOR_PLAYERS,
@@ -2145,7 +2240,6 @@ export const gameMachine = setup({
     chat: [],
     discardPileIsSealed: false,
     lockedCardIds: [],
-    errorState: null,
     publicPeek: null,
     publicSwap: null,
     publicPenalty: null,
@@ -2157,10 +2251,16 @@ export const gameMachine = setup({
     // Reconnection never re-targets a state node: re-entering a stage would
     // reset the in-flight turn (draw phase, matching timer, ability stack).
     // Marking the player connected and re-broadcasting is sufficient; the
-    // error.recovering state has its own targeted handler for the player
-    // whose disconnect paused the game.
+    // current turn continues on its already-running ordinary deadline.
     PLAYER_RECONNECTED: {
-      actions: ["markPlayerAsConnected", "broadcastGameState"] as const,
+      actions: [
+        "markPlayerAsConnected",
+        "settleHostSeatOnReturn",
+        "broadcastGameState",
+      ] as const,
+    },
+    HOST_AWAY_TIMEOUT: {
+      actions: ["handOffSeatOfAwayHost", "broadcastGameState"] as const,
     },
     [PlayerActionType.SEND_CHAT_MESSAGE]: {
       actions: enqueueActions(({ context, event, enqueue }) => {
@@ -2240,6 +2340,7 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "handOffSeatOfLeavingHost",
             "broadcastGameState",
           ] as const,
         },
@@ -2247,6 +2348,7 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "markHostAway",
             "broadcastGameState",
           ] as const,
         },
@@ -2267,6 +2369,7 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "handOffSeatOfLeavingHost",
             "broadcastGameState",
           ] as const,
         },
@@ -2274,6 +2377,7 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "markHostAway",
             "broadcastGameState",
           ] as const,
         },
@@ -2320,54 +2424,20 @@ export const gameMachine = setup({
       on: {
         [PlayerActionType.LEAVE_GAME]: [
           {
-            target: "#game.error",
-            guard: "isCurrentPlayer" as const,
             actions: [
               "setPlayerDisconnected",
               "addPlayerDisconnectedLog",
-              {
-                type: "enterErrorState",
-                params: ({ event }: { event: GameEvent }) => ({
-                  errorType: "NETWORK_ERROR" as const,
-                  playerId: (event as { playerId: PlayerId }).playerId,
-                }),
-              },
-              // Tell the other clients the game is paused (disconnect flag,
-              // log entry, cleared turn deadline).
-              "broadcastGameState",
-            ],
-          },
-          {
-            actions: [
-              "setPlayerDisconnected",
-              "addPlayerDisconnectedLog",
+              "handOffSeatOfLeavingHost",
               "broadcastGameState",
             ] as const,
           },
         ],
         PLAYER_DISCONNECTED: [
           {
-            target: "#game.error",
-            guard: "isCurrentPlayer" as const,
             actions: [
               "setPlayerDisconnected",
               "addPlayerDisconnectedLog",
-              {
-                type: "enterErrorState",
-                params: ({ event }: { event: GameEvent }) => ({
-                  errorType: "NETWORK_ERROR" as const,
-                  playerId: (event as { playerId: PlayerId }).playerId,
-                }),
-              },
-              // Tell the other clients the game is paused (disconnect flag,
-              // log entry, cleared turn deadline).
-              "broadcastGameState",
-            ],
-          },
-          {
-            actions: [
-              "setPlayerDisconnected",
-              "addPlayerDisconnectedLog",
+              "markHostAway",
               "broadcastGameState",
             ] as const,
           },
@@ -2384,10 +2454,7 @@ export const gameMachine = setup({
             // Disqualifications can leave fewer than two active players with
             // no Check in progress; the round ends immediately (the survivor
             // is the only player still eligible to win).
-            guard: ({ context }: { context: GameContext }) =>
-              !context.checkDetails &&
-              context.turnOrder.filter((id) => !context.players[id]!.isLocked)
-                .length < 2,
+            guard: "tooFewActivePlayers",
             target: `#game.${GameStage.SCORING}`,
           },
           {
@@ -2415,54 +2482,20 @@ export const gameMachine = setup({
       on: {
         [PlayerActionType.LEAVE_GAME]: [
           {
-            target: "#game.error",
-            guard: "isCurrentPlayer" as const,
             actions: [
               "setPlayerDisconnected",
               "addPlayerDisconnectedLog",
-              {
-                type: "enterErrorState",
-                params: ({ event }: { event: GameEvent }) => ({
-                  errorType: "NETWORK_ERROR" as const,
-                  playerId: (event as { playerId: PlayerId }).playerId,
-                }),
-              },
-              // Tell the other clients the game is paused (disconnect flag,
-              // log entry, cleared turn deadline).
-              "broadcastGameState",
-            ],
-          },
-          {
-            actions: [
-              "setPlayerDisconnected",
-              "addPlayerDisconnectedLog",
+              "handOffSeatOfLeavingHost",
               "broadcastGameState",
             ] as const,
           },
         ],
         PLAYER_DISCONNECTED: [
           {
-            target: "#game.error",
-            guard: "isCurrentPlayer" as const,
             actions: [
               "setPlayerDisconnected",
               "addPlayerDisconnectedLog",
-              {
-                type: "enterErrorState",
-                params: ({ event }: { event: GameEvent }) => ({
-                  errorType: "NETWORK_ERROR" as const,
-                  playerId: (event as { playerId: PlayerId }).playerId,
-                }),
-              },
-              // Tell the other clients the game is paused (disconnect flag,
-              // log entry, cleared turn deadline).
-              "broadcastGameState",
-            ],
-          },
-          {
-            actions: [
-              "setPlayerDisconnected",
-              "addPlayerDisconnectedLog",
+              "markHostAway",
               "broadcastGameState",
             ] as const,
           },
@@ -2486,7 +2519,25 @@ export const gameMachine = setup({
         "calculateScores",
         "broadcastGameState",
       ] as const,
-      after: { 5000: GameStage.GAMEOVER },
+      after: { scoringDuration: GameStage.GAMEOVER },
+      on: {
+        [PlayerActionType.LEAVE_GAME]: {
+          actions: [
+            "setPlayerDisconnected",
+            "addPlayerDisconnectedLog",
+            "handOffSeatOfLeavingHost",
+            "broadcastGameState",
+          ] as const,
+        },
+        PLAYER_DISCONNECTED: {
+          actions: [
+            "setPlayerDisconnected",
+            "addPlayerDisconnectedLog",
+            "markHostAway",
+            "broadcastGameState",
+          ] as const,
+        },
+      },
     },
     [GameStage.GAMEOVER]: {
       entry: [
@@ -2497,7 +2548,7 @@ export const gameMachine = setup({
       on: {
         [PlayerActionType.PLAY_AGAIN]: {
           target: GameStage.DEALING,
-          guard: "isGameMaster",
+          guard: and(["isGameMaster", "hasEnoughConnectedPlayers"]),
           actions: "resetForNewRound",
         },
         [PlayerActionType.REQUEST_PLAY_AGAIN]: {
@@ -2507,6 +2558,7 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "handOffSeatOfLeavingHost",
             "broadcastGameState",
           ] as const,
         },
@@ -2514,154 +2566,9 @@ export const gameMachine = setup({
           actions: [
             "setPlayerDisconnected",
             "addPlayerDisconnectedLog",
+            "markHostAway",
             "broadcastGameState",
           ] as const,
-        },
-      },
-    },
-    error: {
-      id: "game.error",
-      entry: "log_ENTER_ERROR",
-      initial: "recovering",
-      on: {
-        // Keep tracking connection changes of the other players while paused.
-        PLAYER_DISCONNECTED: {
-          actions: [
-            "setPlayerDisconnected",
-            "addPlayerDisconnectedLog",
-            "broadcastGameState",
-          ] as const,
-        },
-        [PlayerActionType.LEAVE_GAME]: {
-          actions: [
-            "setPlayerDisconnected",
-            "addPlayerDisconnectedLog",
-            "broadcastGameState",
-          ] as const,
-        },
-      },
-      states: {
-        recovering: {
-          invoke: { src: "reconnectTimer", onDone: "failedRecovery" },
-          on: {
-            // Resume exactly where the game paused. The old target
-            // (#game.history) could never work: a history node records its
-            // value only when its PARENT exits, and this one's parent was
-            // the machine root — which never exits — so its history was
-            // always empty and the "resume" fell through to the root's
-            // initial state (WAITING_FOR_PLAYERS), hard-locking the game.
-            // gameStage + currentTurnSegment identify the pause point; each
-            // target's entry re-arms its own deadline/timers, and matching
-            // deliberately reopens a fresh window.
-            PLAYER_RECONNECTED: [
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.gameStage === GameStage.FINAL_TURNS &&
-                  context.currentTurnSegment === TurnPhase.DISCARD,
-                target: "#FINAL_TURNS.turn.DISCARD",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.gameStage === GameStage.FINAL_TURNS &&
-                  context.currentTurnSegment === TurnPhase.MATCHING,
-                target: "#FINAL_TURNS.turn.matching",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.gameStage === GameStage.FINAL_TURNS &&
-                  context.currentTurnSegment === TurnPhase.ABILITY,
-                target: "#FINAL_TURNS.turn.ability",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.gameStage === GameStage.FINAL_TURNS,
-                target: `#${GameStage.FINAL_TURNS}`,
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.currentTurnSegment === TurnPhase.DISCARD,
-                target: "#game.PLAYING.turn.DISCARD",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.currentTurnSegment === TurnPhase.MATCHING,
-                target: "#game.PLAYING.turn.matching",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId &&
-                  context.currentTurnSegment === TurnPhase.ABILITY,
-                target: "#game.PLAYING.turn.ability",
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-              {
-                // DRAW pause (or anything unexpected): a fresh turn entry for
-                // the same current player re-arms the draw window.
-                guard: ({ context, event }) =>
-                  context.errorState?.affectedPlayerId === event.playerId,
-                target: `#game.${GameStage.PLAYING}`,
-                actions: [
-                  "markPlayerAsConnected",
-                  "clearErrorState",
-                  "broadcastGameState",
-                ] as const,
-              },
-            ],
-          },
-        },
-        failedRecovery: {
-          entry: ["handleFailedRecovery", "broadcastGameState"] as const,
-          always: [
-            {
-              guard: ({ context }) => !!context.gameover,
-              target: `#game.${GameStage.GAMEOVER}`,
-            },
-            {
-              guard: ({ context }) => !!context.checkDetails,
-              target: `#${GameStage.FINAL_TURNS}`,
-            },
-            { target: `#game.${GameStage.PLAYING}` },
-          ],
         },
       },
     },

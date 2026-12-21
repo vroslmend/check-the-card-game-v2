@@ -10,7 +10,7 @@ Be decent to people in issues and pull requests. That is the whole code of condu
 
 - **Play it and report what breaks.** Open an issue with what you did and what happened. For multiplayer problems, include the number of players and the game code if you still have it.
 - **Suggest a change.** Describe the problem you ran into rather than the solution you have in mind. It usually leads somewhere better.
-- **Improve the docs.** `docs/` holds the rules, architecture and setup notes.
+- **Improve the docs.** `docs/` holds the rules and the architecture.
 - **Write code.** Read the rest of this file first.
 
 ## How work is tracked
@@ -38,7 +38,7 @@ The templates apply the first three for you. Anything filed without a label gets
 
 ## Setting up
 
-Requirements, install steps and environment variables are in the [README](README.md). The short version:
+Install steps are in the [README](README.md), and every environment variable is documented in `client/.env.example` and `server/.env.example`. The short version:
 
 ```
 npm ci
@@ -54,7 +54,7 @@ The client hot reloads. The server does not: it runs from a build, so after chan
 ## Making a change
 
 - Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before you change anything, and [docs/GAME_RULES.md](docs/GAME_RULES.md) before you change anything about how the game plays. The rules document is the specification rather than a description of what the code currently does, so read it instead of inferring the rules from the state machine.
-- Branch off `main`. Main is protected, so a pull request is the only way in: CI must pass, one approving review, no direct commits, no force pushes.
+- Branch off `main`. Main is protected, so a pull request is the only way in: CI must pass, one approving review from the code owner, squash merges only, no direct commits, no force pushes.
 - Name the branch after the work: `fix/short-description`, `feat/short-description`, or `chore/short-description` for maintenance that is neither, such as tooling, formatting or dependencies. One branch per pull request, rather than one branch you keep reusing.
 - One issue, one pull request. If you find a second problem along the way, open a second issue for it. A small fix bundled with a large rewrite cannot be reviewed or reverted cleanly and will be sent back.
 - Stay inside the scope the issue describes. Where scope matters, the issue says what is out of bounds.
@@ -65,21 +65,31 @@ The client hot reloads. The server does not: it runs from a build, so after chan
 
 ## Verifying your change
 
-There is no unit or state machine suite yet, tracked in [#36](https://github.com/vroslmend/check-the-card-game-v2/issues/36), so rules verification is manual and the burden sits with the pull request. Layout is covered, see below.
-
 Everything CI runs has to pass, and you can run all of it locally first:
 
 ```
 npm run verify
 ```
 
-That is the same command CI runs, so if it passes locally it passes there. It checks guarded dependency majors, builds the shared types, type checks all three packages, lints, checks formatting, and builds the server and the client.
+That is the same command CI runs, so if it passes locally it passes there. It checks guarded dependency majors and commit messages, builds the shared types, type checks all three packages, lints, checks formatting, builds the server, runs the game checks, and builds the client.
 
 Two notes on what it can tell you. If `check:majors` fails, a guarded package changed major version: do the migration deliberately and update the expectation in `scripts/check-dependency-majors.mjs` in the same pull request. And CI does one thing `verify` does not, starting the built server and waiting for it to answer `/health`, which catches a throw on startup that type checking cannot.
 
-CI also starts the built server and waits for it to answer `/health`, which catches a throw on startup that type checking cannot.
+## If you touched how the game plays
 
 Game behaviour is specified in [docs/GAME_RULES.md](docs/GAME_RULES.md). If you touched the rules, play a real round with a second browser window and follow the affected rule end to end.
+
+The game checks in `scripts/check-*.mjs` guard rules and bugs that have already broken once. Each one drives the compiled server, usually a real game machine, and `npm test` runs them side by side and reports every failure. They run against the compiled server, so build it first when running them outside `verify`:
+
+```
+npm run build:server-deps
+npm test                                    # every check
+node scripts/check-host-departure.mjs       # one check
+```
+
+To add a check, write `scripts/check-<what-it-guards>.mjs`. Print a PASS or FAIL line for each thing it asserts, and exit non-zero if any failed. `npm test` finds it by its name, so it runs in CI the day it lands. Run it against `main` before your fix and make sure it fails there. For a check that drives the game machine, `loadGame` in `scripts/lib/game.mjs` sets its timings before importing it, which matters because they are read once at import, and seats, starts and plays a round. For one that needs the real server over sockets, `startServer` in `scripts/lib/server.mjs` starts it on a free port and connects players through `HeadlessPlayer` from `tools/probe/player.mjs`, the same driver the probe uses. `createReport` in `scripts/lib/report.mjs` prints the PASS and FAIL lines and sets the exit code.
+
+A rule that should hold after every event of every game, rather than in one scenario, belongs in `scripts/lib/invariants.mjs`. `scripts/check-random-play.mjs` plays seeded random games against those rules, and a failure names the game, so running it again replays the same moves. What is left is the browser layer, tracked in [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57).
 
 ## If you touched the layout
 
@@ -96,7 +106,7 @@ A game view is expected to fit at every size, so any overflow at all is a failur
 
 If you changed anything that decides a size, sweep rather than sample. `npm run probe -- --matrix` walks every player count and stage against a range of heights and reports the bands that fail, so take its output before you start and check the bands have not grown after. `tools/probe/README.md` covers the rest.
 
-It is not part of `npm run verify` or CI, because it needs a browser and takes minutes rather than seconds. Wiring it into its own CI job is tracked in [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57).
+It is not part of `npm run verify`, because it needs a browser. CI runs it as its own job, Browser probe, which builds and starts both halves, probes every stage at the device sizes, and keeps the screenshots as an artifact for two weeks. That job is not required to merge, so read its result rather than waiting on it. The full `--matrix` sweep stays local.
 
 ## Things that will bite you
 
@@ -105,7 +115,7 @@ It is not part of `npm run verify` or CI, because it needs a browser and takes m
 - **Do not add `paths-ignore` to `.github/workflows/ci.yml`.** CI is a required check, and a workflow skipped by path filtering leaves that check pending forever, which blocks the pull request from merging with no obvious cause. Use a job level `if:` instead, since a skipped job reports success.
 - **`main` is protected by a repository ruleset, not classic branch protection.** `gh api repos/OWNER/REPO/branches/main/protection` returns 404 even though main is fully protected. Use `gh api repos/OWNER/REPO/rulesets`.
 - **A pull request preview cannot test a server change.** Vercel builds the client only, and that preview talks to a server that is already running rather than one built from your branch. A branch that adds a field to the broadcast will show a preview client reading it as missing, because the server sending that broadcast does not have it yet, and it looks exactly like a bug in your client code. Client changes are testable on a preview; server changes are testable locally against both halves, or on production once merged.
-- **If you touch `server/src/state-redactor.ts`, be careful.** That function is the boundary that keeps hidden cards hidden, and it has leaked a player's own hand once before. No face-down card's rank or suit should reach any client outside SCORING and GAMEOVER, including the card's owner. `docs/GAME_RULES.md` defines what each player is allowed to know.
+- **If you touch `server/src/state-redactor.ts`, be careful.** That function is the boundary that keeps hidden cards hidden, and it has leaked a player's own hand once before. No face-down card's rank or suit should reach any client outside SCORING and GAMEOVER, including the card's owner. `docs/GAME_RULES.md` defines what each player is allowed to know, and `npm run check:hidden` guards it, so run it after any change there.
 
 ## Opening a pull request
 

@@ -14,7 +14,7 @@ import {
   AnimatePresence,
   useReducedMotion,
   type Variants,
-} from "framer-motion";
+} from "motion/react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -30,8 +30,38 @@ import { JoinGameModal } from "@/components/modals/JoinGameModal";
 import { useDevice } from "@/context/DeviceContext";
 import { PlayingCard } from "@/components/cards/PlayingCard";
 import type { Card } from "shared-types";
-import { Suit, CardRank } from "shared-types";
+import { Suit, CardRank, MAX_SEATS, MIN_SEATS } from "shared-types";
 import { AbilityTriptych, PileDiagram } from "@/app/rules/illustrations";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
+
+// Describes this page, so it renders here and not in the root layout, which
+// every route shares. A script tag because Next has no metadata field for
+// JSON-LD, and a client page still renders it into the server HTML.
+const gameSchema = {
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  name: "Check!",
+  // Trailing slash, so this agrees with the canonical and the sitemap entry.
+  url: `${SITE_URL}/`,
+  description: SITE_DESCRIPTION,
+  genre: "Card game",
+  gamePlatform: "Web browser",
+  applicationCategory: "GameApplication",
+  operatingSystem: "Any",
+  playMode: "MultiPlayer",
+  numberOfPlayers: {
+    "@type": "QuantitativeValue",
+    minValue: MIN_SEATS,
+    maxValue: MAX_SEATS,
+  },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  isAccessibleForFree: true,
+  inLanguage: "en",
+};
+
+// Escaped and serialised once. A raw "<" in any field, most plausibly a future
+// edit to SITE_DESCRIPTION, would close the script element early.
+const gameSchemaJson = JSON.stringify(gameSchema).replace(/</g, "\\u003c");
 
 const NAV_ITEMS = [
   { label: "How it plays", href: "#how" },
@@ -537,7 +567,11 @@ function HomePage() {
         initial={{ y: -100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 1.2, ease: [0.6, 0.01, 0.05, 0.95] }}
-        className="fixed top-0 z-50 w-full border-b border-hairline bg-ground"
+        // width-before-scroll-bar is the class Radix's scroll lock looks for. A
+        // fixed header ignores the margin it puts on body when a dialog hides the
+        // scrollbar, so it needs the same margin itself, and inset-x-0 rather
+        // than w-full for the margin to narrow it.
+        className="width-before-scroll-bar fixed inset-x-0 top-0 z-50 border-b border-hairline bg-ground"
       >
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
           <Link
@@ -974,5 +1008,13 @@ function HomePage() {
 }
 
 export default function Home() {
-  return <HomePage />;
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: gameSchemaJson }}
+      />
+      <HomePage />
+    </>
+  );
 }

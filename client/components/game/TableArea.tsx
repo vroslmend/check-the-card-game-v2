@@ -14,7 +14,7 @@ import {
   CardRank,
 } from "shared-types";
 import { VisualCardStack } from "../cards/VisualCardStack";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PlayingCard } from "../cards/PlayingCard";
 import { CardFlight } from "../cards/CardFlight";
 import { cardTravelTransition } from "@/lib/card-motion";

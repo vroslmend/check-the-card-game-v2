@@ -1,112 +1,161 @@
 # Architecture
 
-This document describes the high-level architecture of the Check! card game: the main components, what each is responsible for, and how they interact. The rules the server enforces are specified separately in [GAME_RULES.md](./GAME_RULES.md).
+How the code is divided, and what happens between a click and everybody's screen. The rules are in [GAME_RULES.md](./GAME_RULES.md). Where this document and the code disagree, the code is right.
 
-## 1. Core Philosophy
+Four things hold everywhere:
 
-The core architectural philosophy for "Check!" centers around creating a seamless and robust multiplayer card game experience. Key goals include:
+- The server decides. A client asks for a move, and the server accepts or refuses it.
+- Each game is one XState actor in the memory of one server process. There is no database.
+- Every view of the game is built for one player by `generatePlayerView`, which hides what that player may not see.
+- The client draws the last view it was sent. It decides which buttons to offer, never what a move does.
 
-- **Real-time Multiplayer Interaction**: Ensuring that all players experience game events and state changes simultaneously and smoothly.
-- **Authoritative Server**: Maintaining a single source of truth for game state and rules on the server using XState. Every action is validated server side, and hidden information is redacted before state is broadcast, so a modified client cannot change the outcome of a game or read what it should not see.
-- **Global & Persistent Client State**: Utilizing a single, global XState machine on the client, provided at the root of the application. This ensures a persistent state across the entire user session, seamlessly managing everything from pre-game modals to in-game interactions, disconnections, and reconnections.
-- **Engaging User Experience**: Leveraging Next.js (App Router), TypeScript, and Tailwind CSS to create an intuitive and visually appealing interface, with Framer Motion used for fluid, state-driven animations.
+## 1. The three packages
 
-## 2. System Components
+**`shared-types`** is the contract: the redacted game state (`ClientCheckGameState`), the socket events (`SocketEventName`) and the moves a player can send (`PlayerActionType`). Both halves import its build, so run `npm run build:shared` after changing it.
 
-The project is structured as a monorepo using npm workspaces, comprising three main packages: client, server, and shared-types.
+**`server`** owns the rules and all game state.
 
-### 2.1. Frontend (Client)
+- `server/src/index.ts`: sockets, sessions, reconnect tokens, limits and the map of running games.
+- `server/src/game-machine.ts`: the rules, as one XState machine, `gameMachine`.
+- `server/src/state-redactor.ts`: `generatePlayerView`.
+- `server/src/types.ts`: the unredacted state, `GameContext`.
+- `server/src/lib/`: deck and scoring, rate limiter, logger, and a random source that a check can seed to replay a game.
 
-**Technology**: Next.js (App Router), TypeScript, XState, @xstate/react, Tailwind CSS, Framer Motion.
+**`client`** is a Next.js app around one XState machine, `uiMachine`.
 
-**Key Architectural Pattern**: The entire client application is managed by a single, global XState actor. This actor is created in a root layout component and provided to the entire React tree via the official @xstate/react context utilities.
+- `client/app/providers.tsx` creates one actor from `client/machines/uiMachine.ts` for the life of the page. Its `UIMachineEffects` connects the actor to the socket and router.
+- `client/context/GameUIContext.ts` has the hooks components use: `useUISelector` to read, `useUIActorRef` to send.
+- `client/lib/socket.ts` is the one socket. `client/lib/actors.ts` has the three requests that wait for a reply.
+- `client/components/game/` is the lobby, table and results, starting at `GameUI`. Beside it, `cards/` draws cards, `modals/` has the create, join and invite forms, and `ui/` the shared controls.
 
-**Key Directories/Modules**:
+Components animate with `motion/react`, dialogs and tooltips with CSS classes from `tw-animate-css`. A card's `layoutId` is its id, so when that id turns up elsewhere the card travels there, at the pace set in `client/lib/card-motion.ts`.
 
-- `client/app/layout.tsx`: **Root Application Layout**. A Server Component that sets metadata and fonts and renders the providers tree.
-- `client/app/providers.tsx`: **The Client Boundary**. A Client Component that creates the global uiMachine actor with createActor and provides it, alongside theme, cursor, scroll and device providers.
-- `client/context/GameUIContext.ts`: **The Context Hub**. Exposes the strongly typed hooks used everywhere in the app, useUIActorRef for sending events and useUISelector for subscribing to slices of machine state.
-- `client/machines/uiMachine.ts`: **The Brain of the Client**. Defines the global uiMachine. This machine manages the entire client application lifecycle, from outOfGame (on the landing page), to inGame (with sub-states like lobby, playing, ability), and the critical promptToJoin and reconnecting states.
-- `client/app/page.tsx`: **Main Landing Page**. A presentational component whose "Create Game" and "Join Game" buttons use local React state (useState) to toggle the visibility of the modals. It consumes the global GameUIContext to interact with the state machine.
-- `client/components/modals/`: Contains NewGameModal.tsx, JoinGameModal.tsx, and RejoinModal.tsx. These components use the GameUIContext.useActorRef() hook to send events to the global machine. The RejoinModal is now a generic prompt used for the "Join via Link" flow.
-- `client/app/game/[gameId]/page.tsx`: **Game Page Entry Point**. A minimal Server Component whose only job is to render the <GameClient> component.
-- `client/app/game/[gameId]/GameClient.tsx`: **Client Boundary**. A simple Client Component that renders the main <GameUI />. It is the entry point into the interactive part of the game session.
+## 2. One move, from click to every screen
 
-### 2.2. Backend (Server)
+```mermaid
+sequenceDiagram
+    participant C as Component
+    participant U as uiMachine
+    participant E as UIMachineEffects
+    participant S as index.ts
+    participant G as gameMachine
+    C->>U: DRAW_FROM_DECK
+    U->>E: EMIT_TO_SOCKET
+    E->>S: PLAYER_ACTION
+    S->>G: DRAW_FROM_DECK, with the player's id
+    G->>S: BROADCAST_GAME_STATE
+    S->>E: GAME_STATE_UPDATE, one view per connected player
+    E->>U: CLIENT_GAME_STATE_UPDATED
+    U->>C: selectors re-render
+```
 
-**Technology**: Node.js, Socket.IO, TypeScript, XState.
+- If the socket is down, the move is not sent, because Socket.IO would deliver it late, ahead of the rejoin. The player sees a toast.
+- The server takes the player's id from the socket's session, never from the message. It forwards only the types in `PlayerActionType`, so a client cannot send an internal event such as `PLAYER_DISCONNECTED`.
+- An accepted move ends in a broadcast. A refused one changes nothing, so the server sends that player their current view again. A client with no answer after `ACTION_ANSWER_TIMEOUT_MS` assumes the connection is dead and rejoins.
 
-**Responsibilities**:
+Chat is sent as a `PLAYER_ACTION` too, and reaches the whole room as `NEW_CHAT_MESSAGE`.
 
-- Managing all client connections and game actor lifecycles via the activeGameMachines Map.
-- Using direct ack callbacks for reliable request/response actions (CREATE_GAME, JOIN_GAME, ATTEMPT_REJOIN).
-- Subscribing to emitted events from each actor to broadcast game state (BROADCAST_GAME_STATE) or other messages (BROADCAST_CHAT_MESSAGE).
-- Enforcing all game logic via the pure gameMachine.
-- Handling player disconnections gracefully, allowing games to continue if possible.
+## 3. Create, join and rejoin
 
-**Key Files/Modules**:
+These are requests with a Socket.IO ack.
 
-- `server/src/index.ts`: The main server entry point. Manages the Socket.IO server, game instances, and all network communication patterns.
-- `server/src/game-machine.ts`: The definitive source of truth for game rules. It is a pure state machine configured via input and communicates results via emit.
-- `server/src/state-redactor.ts`: Provides the generatePlayerView utility, which redacts sensitive information (opponent hands, private logs) before state is broadcast to clients.
+**Create.** `CREATE_GAME` makes a lobby code, a player id and a new actor, and seats the creator. The ack carries those two, a reconnect token and the first view. The client saves the code, id and token as `playerSession`, in both `sessionStorage` and `localStorage`, and goes to `/game/<code>`.
 
-### 2.3. Shared Logic (shared-types/)
+**Join.** `JOIN_GAME` gets the same reply. It is refused when the table is full or the game has started. An invite link opened without a saved session shows `RejoinModal`, which asks for a name first.
 
-**Responsibilities**: Provides the single, unbreakable TypeScript contract for all data structures, types, and event names used by both the client and server.
+**Rejoin.** `ATTEMPT_REJOIN` runs when a game page loads with a saved session for that code, and when the connection comes back during a game. The token proves ownership. An id cannot, because every player's id is in every broadcast. The server points the seat at the new socket and acks with the player's view and the full log. If the game or seat is not found, the client clears `playerSession` and goes to the landing page. Any other failure is retried, with a growing wait.
 
-## 3. High-Level Interaction Flow
+If another open window holds the seat, that window is sent `SEAT_CLAIMED_ELSEWHERE`, stops following the game, and offers to take the seat back.
 
-### Example Flow: Creating a New Game
+## 4. The server machine
 
-1. **UI Interaction**: On the landing page (/), the user opens the NewGameModal and submits their name.
-2. **Client Event**: The modal's onClick handler calls `send({ type: 'CREATE_GAME_REQUESTED', ... })` using the hook from GameUIContext.
-3. **Machine Emission**: The global uiMachine executes its emitCreateGame action, preparing an EMIT_TO_SOCKET event with the payload and an ack callback.
-4. **Socket Transmission (Client)**: The UIMachineProvider (now inside app/layout.tsx) catches this emitted event and calls `socket.emit('CREATE_GAME', payload, ack)`.
-5. **Server Reception**: server/src/index.ts receives the request, creates a new gameMachine actor, and adds the player.
-6. **Direct Server Response**: The server immediately calls the ack callback with `{ success: true, gameId, playerId, gameState }`.
-7. **Client State Update**: The ack handler in the uiMachine sends a GAME_CREATED_SUCCESSFULLY event to itself.
-8. **Context Update & Navigation**: The uiMachine updates its context and crucially, the NewGameModal's useEffect hook (which is subscribed to the machine's state) detects the inGame state change and executes `router.push('/game/[gameId]')`.
-9. **Game Page Load**: The user lands on the new page. The global uiMachine actor persists. The GameUI component renders, its selectors read the new state from the machine (gameStage is WAITING_FOR_PLAYERS), and it correctly displays the GameLobby component.
+The stages are `WAITING_FOR_PLAYERS`, `DEALING`, `INITIAL_PEEK`, `PLAYING`, `FINAL_TURNS`, `SCORING` and `GAMEOVER`. `PLAY_AGAIN` goes from the last back to `DEALING`.
 
-## 4. State Management Strategy
+`PLAYING` becomes `FINAL_TURNS` when somebody calls Check or matches away their last card. Either goes straight to `SCORING` when there is nothing left to draw, and `PLAYING` also does when fewer than two players are still active.
 
-### Server-Side (Authoritative):
+Both share one turn, `baseTurnStateNode`: draw, discard, the matching window, then any abilities, last in first out. Clients see it as `turnPhase`.
 
-- **XState (game-machine.ts)**: The gameMachine is the sole source of truth. Its context holds the complete, unredacted game state. It is a pure function that takes events and produces a new state and a list of side effects to be emitted.
+Before changing it:
 
-### Client-Side (View State):
+- Clients are sent `context.gameStage`, not the machine's own state. A match that empties a hand sets it to `FINAL_TURNS` while the turn is still finishing inside `PLAYING`.
+- Reconnecting never re-enters a state, because that would restart the turn.
+- The machine never finishes by itself. `index.ts` removes a game when the last player leaves the lobby, when two sweeps in a row find nobody connected, or when the machine throws.
 
-- **Global XState (uiMachine.ts)**: A single XState machine, provided at the root of the application via createActorContext, serves as the single source of truth for the entire client application's state.
+## 5. The client machine
 
-### Interaction Model:
+`initializing` reads the URL and saved session, then goes to `outOfGame` (landing page, creating, joining) or `inGame`.
 
-- **Data Display**: UI Components use the GameUIContext.useSelector() hook to subscribe to specific, reactive slices of the machine's state.
-- **User Actions**: UI interactions call the send() function obtained from the GameUIContext.useActorRef() hook to send strongly-typed events directly to the machine.
-- **Communication**: The machine processes the event and, if necessary, emits an EMIT_TO_SOCKET event, which is handled by the provider in the root layout.
+Inside `inGame`, each new view passes through `routing`, which picks `lobby`, `dealing`, `initialPeek`, `playing`, `finalTurns`, `scoring` or `gameover` from the server's stage. `ability` opens while the local player has one to resolve. It and `joiningGame` take new views themselves. The rest are about the connection: `promptToJoin`, `disconnected`, `reconnecting`, `seatClaimedElsewhere`, `recoveryFailed` and `leaving`.
 
-## 5. Key Data Structures
+The client alone tracks which peeked cards are still face up (`visibleCards`) and which targets are picked for an ability. A broadcast carries only the recent end of the log and chat, and the client appends by id. Play Again raises `roundEpoch`, which tells the client to drop the old log. Chat stays.
 
-The integrity of the game relies on the well-defined structures in `shared-types/src/index.ts`. Key structures include Card, Player (the client view), ClientCheckGameState, GameMachineContext (the server view), SocketEventName, and PlayerActionType.
+Sounds and stamps are not events. `useGameSounds` and the stamp components work them out from what changed between two views.
 
-## 6. Error Handling Strategy
+## 6. What each player is sent
 
-- **Server-Side**: The gameMachine identifies invalid actions and can emit specific error events. server/src/index.ts catches these and relays them to the appropriate client via the ERROR_MESSAGE socket event.
-- **Client-Side**: The UIMachineProvider listens for the ERROR_MESSAGE socket event and forwards it to the uiMachine. The UI can then react, for instance, by showing a toast notification.
+- A face-down card is its id and nothing else, for everybody including its owner, until `SCORING`.
+- A card drawn from the deck shows its face only to the player who drew it. One taken from the discard pile is visible to all while it is held.
+- The deck is a count and the id of its top card. Discards shuffled back in get new ids from `rebuildDeck`, because everybody saw the old ones.
+- `publicPeek`, `publicSwap` and `publicPenalty` carry positions, never faces.
 
-## 7. Testing Strategy
+A peeked face travels outside the view, to one player: `INITIAL_PEEK_INFO` for the opening peek, `ABILITY_PEEK_RESULT` for an ability. `SEAT_CLAIMED_ELSEWHERE` and the rate limit's `ERROR_MESSAGE` also go to one socket.
 
-There is no unit or state machine suite. An earlier Vitest suite covering the game machine, the state redactor and the deck utilities was removed and has not been replaced, so rules verification is manual against `GAME_RULES.md`. Restoring it is tracked in issue [#36](https://github.com/vroslmend/check-the-card-game-v2/issues/36).
+The log in a rejoin reply skips the filter that keeps a `private` entry to its owner. None are written today. Filter the reply before writing one.
 
-The architecture supports that well: the game machine is pure and configured by input, and `generatePlayerView` is a pure function, so both can be exercised without a socket or a browser.
+Run `npm run check:hidden` after any change here.
 
-One layer is covered. `npm run probe` drives a real game in a real browser and reports whether the view fits, whether every control can actually be hit, and whether anything moves sideways when only the game's phase changed. It lives in `tools/probe`, deliberately outside the root workspaces and with its own manifest, so `npm ci` never pulls a browser into the Vercel or Render install.
+## 7. Timers
 
-Only the player being observed gets a browser. Everyone else is a `socket.io-client` connection acting at socket speed, which is what makes a scripted round take seconds. Those clients are an importable module rather than a script, because the wire level harness in issue [#75](https://github.com/vroslmend/check-the-card-game-v2/issues/75) wants the same ones.
+The server owns every timer that changes the game, and reads the lengths from its environment once, at startup.
 
-The remaining scope of that layer is issue [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57).
+| Setting                         | What it times              | When it runs out                                                             |
+| ------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `TURN_TIMER_MS`                 | getting ready for the peek | the peek starts anyway                                                       |
+|                                 | drawing                    | a card is drawn from the deck                                                |
+|                                 | discarding                 | a deck draw is discarded, a discard pile draw is swapped with the first card |
+|                                 | an ability                 | the ability is lost                                                          |
+| `PEEK_DURATION_MS`              | the opening peek           | the first turn starts                                                        |
+| `MATCHING_STAGE_DURATION_MS`    | the matching window        | the window closes                                                            |
+| `ABILITY_PEEK_VIEW_DURATION_MS` | looking at peeked cards    | the ability moves on to its swap                                             |
+| `SCORING_DURATION_MS`           | the scores                 | Play Again is accepted                                                       |
 
-## 8. Where the two halves run
+The view carries `turnDeadline`, and `serverNow` to correct for the client's clock.
 
-The client and the server deploy separately, to different platforms, both from `main`: the client to Vercel, the server to Render. There is no staging environment between them.
+The client has its own copies of the two peek lengths, in `uiMachine.ts` and again in `ActionController.tsx`. Change them on the server alone and the cards still stay face up for the client's length.
 
-They are only joined at runtime, by URL. The client reads `NEXT_PUBLIC_WEBSOCKET_URL` (`client/lib/socket.ts`) and falls back to `http://localhost:8000`, which is what `npm run dev` serves when it runs both halves together. Nothing else couples the two deployments, so either can be running a different version of the shared types than the other.
+## 8. Leaving and dropping
+
+**In the lobby**, leaving gives up the seat at once. A dropped player keeps it for up to `LOBBY_DISCONNECT_TIMEOUT_MS`.
+
+**Once the game has started**, nobody is removed from `players`. Leaving and dropping both mark the seat disconnected, and the table does not pause. When the missing player has to act, their ordinary window runs. If they are still away when it ends, `forfeitAwayPlayer` freezes their hand for the round. It is shown and scored, but cannot win or add to the series totals. A player who comes back after that watches until the next round, which takes in every connected seat.
+
+**The host seat** follows whoever is present, because only the host can start a round, and only with at least two players connected. A host who leaves hands it on at once: their client deletes the token, so they cannot come back. A host who drops keeps it for `HOST_DISCONNECT_GRACE_MS`, unless they forfeit first. Then it goes to the first connected player still in the round, or failing that to anyone connected. If nobody is there to take it, the first player back does. A host who returns after the handoff is an ordinary player.
+
+## 9. Limits, origins and failures
+
+- In production `allowRequest` refuses any `Origin` not in `CORS_ORIGIN`, and the server will not start without that list. It is not authentication: anything but a browser can send any origin.
+- Create, join and rejoin are limited by IP address, moves and chat by seat. Running games and message size are capped. The settings are in `server/.env.example`.
+- An exception inside `gameMachine` stops it for good. The server tells the room with `ERROR_MESSAGE` and removes the game.
+- Guards read a move's payload directly, so a missing one would throw. A new move with a payload has to be added to `ACTIONS_REQUIRING_PAYLOAD`, which `index.ts` checks first.
+
+## 10. How it is tested
+
+`npm run verify` is the whole gate. The required CI job runs it, then starts the built server and asks for `/health`.
+
+`npm test`, part of `verify`, runs the game checks in `scripts/check-*.mjs` against the compiled server. Most drive a real `gameMachine`, some a real server over sockets. Three are broader:
+
+- `scripts/check-random-play.mjs` plays seeded random games, with players dropping and returning, against the rules in `scripts/lib/invariants.mjs`.
+- `scripts/check-multiplayer-game.mjs` plays a whole game over sockets with several clients.
+- `scripts/check-illegal-moves.mjs` sends forbidden moves and expects each to be refused.
+
+`npm run probe` plays in a real browser and reports whether each view fits and every control can be reached. It sits outside the workspaces, so a deploy never installs a browser. CI runs it as the Browser probe job, which is not required to merge.
+
+The client has no checks beyond that. [#57](https://github.com/vroslmend/check-the-card-game-v2/issues/57) tracks what is left.
+
+## 11. Where the two halves run
+
+The client deploys to Vercel and the server to Render, separately, both from `main`. There is no staging environment. They are joined only by URL: the client reads `NEXT_PUBLIC_WEBSOCKET_URL` and falls back to `http://localhost:8000`, where `npm run dev` puts the server.
+
+Nothing makes the two agree on a version, so after a merge a new client can be talking to an old server for a while ([#132](https://github.com/vroslmend/check-the-card-game-v2/issues/132)).
+
+A server restart loses every game, seat and token. For the same reason there can only be one server process ([#131](https://github.com/vroslmend/check-the-card-game-v2/issues/131)). Render also stops the server when it is idle, so every page, the landing page included, opens the socket to wake it early.

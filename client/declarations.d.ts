@@ -1,1 +1,0 @@
-declare module "@georgedoescode/spline";

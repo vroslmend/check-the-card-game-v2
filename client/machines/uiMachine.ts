@@ -61,7 +61,6 @@ const COLD_START_EXPLAIN_ID = "coldStartExplain";
 
 type ServerToClientEvents =
   | { type: "CLIENT_GAME_STATE_UPDATED"; gameState: ClientCheckGameState }
-  | { type: "NEW_GAME_LOG"; logMessage: RichGameLogMessage }
   | { type: "NEW_CHAT_MESSAGE"; chatMessage: ChatMessage }
   | { type: "INITIAL_PEEK_INFO"; hand: Card[] }
   | {
@@ -311,16 +310,6 @@ export const uiMachine = setup({
         return undefined;
       },
       pendingActionSince: () => null,
-    }),
-    addGameLog: assign({
-      currentGameState: ({ context, event }) => {
-        assertEvent(event, "NEW_GAME_LOG");
-        if (!context.currentGameState) return undefined;
-        return {
-          ...context.currentGameState,
-          log: [...context.currentGameState.log, event.logMessage],
-        };
-      },
     }),
     addChatMessage: assign({
       currentGameState: ({ context, event }) => {
@@ -940,7 +929,6 @@ export const uiMachine = setup({
           actions: ["setCurrentGameState", "syncAbilityContext"],
         },
         INITIAL_LOGS_RECEIVED: { actions: "setInitialLogs" },
-        NEW_GAME_LOG: { actions: "addGameLog" },
         NEW_CHAT_MESSAGE: { actions: "addChatMessage" },
         SUBMIT_CHAT_MESSAGE: { actions: "emitChatMessage" },
         ABILITY_PEEK_RESULT: {
@@ -1187,14 +1175,12 @@ export const uiMachine = setup({
                 guard: ({ context }) => !context.localPlayerId,
                 actions: "resetReconnectionAttempts",
               },
-              // Always re-run the rejoin handshake — even when socket.io
-              // connection-state recovery succeeded (recovered === true).
-              // The server deletes the socket session on disconnect and marks
-              // the player disconnected; a recovered socket that skips
-              // ATTEMPT_REJOIN has no server-side session, so every action it
-              // sends is silently dropped and broadcasts skip it — the exact
-              // "joined back but frozen board" hardstuck. Rejoining is
-              // idempotent and cheap.
+              // Always re-run the rejoin handshake, even when socket.io
+              // connection-state recovery succeeded (recovered === true). The
+              // server heals a recovered socket only while it still holds that
+              // socket's session, and only the rejoin reply carries the full
+              // log. A socket that skips it after losing its session has every
+              // action dropped. Rejoining is idempotent and cheap.
               { target: "reconnecting" },
             ],
             RETRY_REJOIN: { target: "reconnecting" },
