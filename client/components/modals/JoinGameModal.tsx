@@ -68,18 +68,16 @@ export function JoinGameModal({
     }
   };
 
-  const resetAndClose = (open: boolean) => {
-    setStep(1);
-    setIsModalOpen(open);
-  };
-
   return (
-    <Dialog open={isModalOpen} onOpenChange={resetAndClose}>
+    <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
       <DialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           titleRef.current?.focus();
         }}
+        // Runs once the dialog has left the screen. Going back to the first
+        // step any sooner shows it changing step while it fades out.
+        onCloseAutoFocus={() => setStep(1)}
         onInteractOutside={(e) => {
           if (isLoading) e.preventDefault();
         }}
