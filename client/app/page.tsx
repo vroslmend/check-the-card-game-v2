@@ -425,7 +425,11 @@ const SignatureInView = () => {
   // The signatures are drawings with no text in them, so the link they sit in
   // has nothing of its own to announce. Its aria-label carries the names.
   return (
-    <span ref={ref} className="inline-flex items-center gap-6" aria-hidden>
+    <span
+      ref={ref}
+      className="inline-flex items-center gap-2 min-[360px]:gap-6"
+      aria-hidden
+    >
       <Signature isInView={inView} />
       <Signature isInView={inView} data={secondSignature} />
       <Signature isInView={inView} data={thirdSignature} />
