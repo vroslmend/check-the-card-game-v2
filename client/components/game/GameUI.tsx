@@ -85,13 +85,16 @@ export default function GameUI() {
       case "superseded":
         return <SupersededNotice />;
       case "prompting":
-        return <LoadingOrError message="Awaiting your input..." />;
+        // The dialog on top is the whole screen. The server always lands here,
+        // because only the browser knows your seat, so this has to be the same
+        // element as the loader below or a refresh fails to hydrate.
+        return <LoadingOrError message="Finding your table" blank />;
       case "lobby":
         return <GameLobby />;
       case "game":
         return <GameBoard dealOnMount={dealOnMount} />;
       default:
-        return <LoadingOrError message="Connecting..." />;
+        return <LoadingOrError message="Finding your table" />;
     }
   };
 
@@ -103,7 +106,7 @@ export default function GameUI() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.18 }}
           className="w-full h-full"
         >
           {renderContent()}
