@@ -379,7 +379,7 @@ html {
     hsl(var(--shade) / calc(0.42 * var(--shade-strength)));
 }
 .table-tray {
-  background: hsl(var(--tray));
+  background: hsl(var(--surface));
   box-shadow: 0 -10px 40px -6px
     hsl(var(--shade) / calc(0.42 * var(--shade-strength)));
 }

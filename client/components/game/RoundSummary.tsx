@@ -359,7 +359,7 @@ export const RoundSummary = ({
               className="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center"
               style={{
                 background:
-                  "linear-gradient(to top, hsl(var(--tray)), hsl(var(--tray) / 0))",
+                  "linear-gradient(to top, hsl(var(--surface)), hsl(var(--surface) / 0))",
               }}
             >
               <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
