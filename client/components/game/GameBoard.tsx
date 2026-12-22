@@ -8,13 +8,14 @@ import {
 } from "@/context/GameUIContext";
 import { TableArea } from "./TableArea";
 import PlayerHandStrip from "./PlayerHandStrip";
-import { GameStage, PlayerActionType, type PublicCard } from "shared-types";
+import { GameStage, PlayerActionType, type Player } from "shared-types";
 import { cn } from "@/lib/utils";
 import { ActionController } from "./ActionController";
 import { ActionControllerView } from "./ActionControllerView";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RoundSummary } from "./RoundSummary";
 import { GameHeader } from "./GameHeader";
+import { CardStage } from "../cards/CardStage";
 import SidePanel from "@/components/layout/SidePanel";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useCheckMoment, CheckStamp } from "./CheckMoment";
@@ -22,6 +23,8 @@ import { usePenaltyMoment, PenaltyStamp } from "./PenaltyMoment";
 import { useAbilityMoment, AbilityStamp } from "./AbilityMoment";
 import { useMatchMoment, MatchStamp } from "./MatchMoment";
 import { GameEventCaption } from "./GameEventCaption";
+
+const SEAT = "flex min-w-fit flex-1 basis-0 justify-center";
 
 const selectIsDisconnected = (state: UIMachineSnapshot) =>
   state.matches({ inGame: "disconnected" });
@@ -124,7 +127,7 @@ const ForfeitNotice = ({ onLeave }: { onLeave: () => void }) => {
   );
 };
 
-export function GameBoard() {
+export function GameBoard({ dealOnMount = false }: { dealOnMount?: boolean }) {
   const { send } = useUIActorRef();
   const {
     gameState,
@@ -172,13 +175,8 @@ export function GameBoard() {
 
   const isDealing = gameState.gameStage === GameStage.DEALING;
 
-  const dealingDeck: PublicCard[] = isDealing
-    ? Object.values(gameState.players).flatMap((p) =>
-        p.hand
-          .filter((c): c is PublicCard => c !== null)
-          .map((card) => ({ id: card.id, facedown: true as const })),
-      )
-    : [];
+  // The deal has not reached the hands yet: show the empty slots it will fill.
+  const handOf = (p: Player) => (isDealing ? p.hand.map(() => null) : p.hand);
 
   const drawnCardData = playerWithPendingCard?.pendingDrawnCard?.card;
 
@@ -231,7 +229,7 @@ export function GameBoard() {
           up and down indefinitely. The end scene now makes room with real
           layout (row order + hidden rows) instead of a transform. */}
       <motion.div
-        className="relative flex-1 grid grid-rows-[auto_auto_1fr_auto_auto]"
+        className="relative flex min-h-0 flex-1 flex-col"
         animate={{ scale: checkMoment && !reducedMotion ? 0.92 : 1 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
         style={{ transformOrigin: "center" }}
@@ -246,7 +244,11 @@ export function GameBoard() {
         />
 
         <ActionController>
-          <div className="contents">
+          <CardStage
+            className="grid min-h-0 flex-1 grid-rows-[auto_auto_1fr_auto_auto]"
+            dealOnMount={dealOnMount}
+            reducedMotion={!!reducedMotion}
+          >
             {/* End scene: the caption and action rows retire, and the grid
                 reorders — opponents, then YOUR revealed hand, then the piles
                 sinking into the leftover row under the results panel. Pure
@@ -269,33 +271,37 @@ export function GameBoard() {
                   )}
                 >
                   {opponentPlayers.map((op, i) => (
-                    <PlayerHandStrip
-                      key={op.id}
-                      player={{
-                        ...op,
-                        hand: isDealing ? [] : op.hand,
-                      }}
-                      isLocalPlayer={false}
-                      isCurrentTurn={gameState.currentPlayerId === op.id}
-                      tableIndex={i}
-                      compact={compactSeats}
-                      denseCards={denseBand}
-                    />
+                    // Equal seats, so a hand that grows by a penalty card
+                    // makes room inside its own and moves nobody else's.
+                    <div key={op.id} className={SEAT}>
+                      <PlayerHandStrip
+                        player={{
+                          ...op,
+                          hand: handOf(op),
+                        }}
+                        isLocalPlayer={false}
+                        isCurrentTurn={gameState.currentPlayerId === op.id}
+                        tableIndex={i}
+                        compact={compactSeats}
+                        denseCards={denseBand}
+                      />
+                    </div>
                   ))}
                   {/* At the reveal the local hand joins the band as a final
                       dense seat, so every hand lands on the table together
                       above the results sheet. During play it lives in its own
                       row below (full size). */}
                   {endScene && localPlayerData && (
-                    <PlayerHandStrip
-                      key={localPlayerData.id}
-                      player={localPlayerData}
-                      isLocalPlayer
-                      isCurrentTurn={false}
-                      tableIndex={opponentPlayers.length}
-                      compact={compactSeats}
-                      denseCards={denseBand}
-                    />
+                    <div className={SEAT}>
+                      <PlayerHandStrip
+                        player={localPlayerData}
+                        isLocalPlayer
+                        isCurrentTurn={false}
+                        tableIndex={opponentPlayers.length}
+                        compact={compactSeats}
+                        denseCards={denseBand}
+                      />
+                    </div>
                   )}
                 </div>
               ) : (
@@ -317,11 +323,11 @@ export function GameBoard() {
                 // meant to absorb slack could not, and fractional card heights
                 // (15vw on an aspect-[5/7]) left the board a pixel or two over
                 // its frame with nowhere to put it.
-                "flex min-h-0 items-center justify-center @container",
+                "flex min-h-0 items-center justify-center",
                 endScene ? "order-3" : shortViewport ? "py-2" : "py-4 @md:py-6",
               )}
             >
-              <TableArea drawnCard={drawnCardData} dealingDeck={dealingDeck} />
+              <TableArea drawnCard={drawnCardData} />
             </div>
 
             {/* Local player area. At the reveal the local hand moves up into
@@ -337,7 +343,7 @@ export function GameBoard() {
                 <PlayerHandStrip
                   player={{
                     ...localPlayerData,
-                    hand: isDealing ? [] : localPlayerData.hand,
+                    hand: handOf(localPlayerData),
                   }}
                   isLocalPlayer={true}
                   isCurrentTurn={isMyTurn}
@@ -373,7 +379,7 @@ export function GameBoard() {
                 <ActionControllerView />
               </div>
             )}
-          </div>
+          </CardStage>
         </ActionController>
       </motion.div>
 

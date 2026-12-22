@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useUISelector, type UIMachineSnapshot } from "@/context/GameUIContext";
 import { CardRank } from "shared-types";
 import { claimStampSlot } from "@/lib/stampQueue";
+import { settlesIn } from "@/components/cards/CardStage";
 
 const ABILITY_HOLD_MS = 1100;
 const ABILITY_SLOT_MS = 1400;
@@ -82,7 +83,7 @@ export function useAbilityMoment(): AbilityMomentInfo | null {
           };
     // Queue behind any stamp already playing (a matched-last-card special
     // raises CHECK. from the same broadcast; CHECK. goes first).
-    const delay = claimStampSlot(ABILITY_SLOT_MS);
+    const delay = claimStampSlot(ABILITY_SLOT_MS, settlesIn());
     const t = setTimeout(() => setMoment(next), delay);
     return () => clearTimeout(t);
   }, [stackKey]);

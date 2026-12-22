@@ -4,10 +4,7 @@ import { useEffect, useRef } from "react";
 import { GameStage } from "shared-types";
 import { useUISelector, type UIMachineSnapshot } from "@/context/GameUIContext";
 import { initSounds, play } from "@/lib/sounds";
-
-// The match pulse fires when the card lands (cardTravelTransition = 0.65s);
-// the match sound lands with it.
-const MATCH_FLIGHT_MS = 650;
+import { landsIn, settlesIn } from "@/components/cards/CardStage";
 
 /** Primitive signals only, so the selector stays shallow-comparable. */
 const selectSoundSignals = (state: UIMachineSnapshot) => {
@@ -37,6 +34,7 @@ const selectSoundSignals = (state: UIMachineSnapshot) => {
     gameStage: gs?.gameStage ?? null,
     hasPendingDraw: playerList.some((p) => p.pendingDrawnCard),
     discardPileSize: gs?.discardPileSize ?? 0,
+    discardTopId: gs?.discardPile.at(-1)?.id,
     visibleCount: state.context.visibleCards.length,
     latestMatchId,
     latestPenaltyId,
@@ -130,7 +128,9 @@ export function useGameSounds() {
   });
 
   useDelta(s.discardPileSize, (prev, next) => {
-    if (next > prev) play("place");
+    // Heard when the card touches the pile, not when it sets off. A stray play
+    // after unmount is harmless (module-level audio).
+    if (next > prev) setTimeout(() => play("place"), landsIn(s.discardTopId));
   });
 
   useDelta(s.visibleCount, (prev, next) => {
@@ -141,13 +141,11 @@ export function useGameSounds() {
   });
 
   useDelta(s.latestMatchId, (_prev, next) => {
-    // Fire-and-forget: the sound lands with the card (0.65s flight). A
-    // stray play after unmount is harmless (module-level audio).
-    if (next) setTimeout(() => play("match"), MATCH_FLIGHT_MS);
+    if (next) setTimeout(() => play("match"), landsIn(s.discardTopId));
   });
 
   useDelta(s.latestPenaltyId, (_prev, next) => {
-    if (next) play("penalty");
+    if (next) setTimeout(() => play("penalty"), settlesIn());
   });
 
   useDelta(s.latestShuffleId, (_prev, next) => {

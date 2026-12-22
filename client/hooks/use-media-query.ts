@@ -1,36 +1,20 @@
-import { useState, useEffect } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
+/** False on the server and while hydrating. A component that only ever mounts
+ *  in the browser gets the real answer on its first render, so it does not draw
+ *  one layout and jump to another. */
 export function useMediaQuery(query: string): boolean {
-  // Initialise to false for identical server & first client render.
-  const [matches, setMatches] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const media = window.matchMedia(query);
-    const listener = () => setMatches(media.matches);
-
-    if (media.addEventListener) {
-      media.addEventListener("change", listener);
-    } else {
-      // Legacy Safari fallback
-      media.addListener(listener);
-    }
-
-    // Sync immediately after mount (covers StrictMode remount case).
-    setMatches(media.matches);
-
-    return () => {
-      if (media.removeEventListener) {
-        media.removeEventListener("change", listener);
-      } else {
-        media.removeListener(listener);
-      }
-    };
-    // Effect only re-runs if the query string itself changes. Including
-    // `matches` here (the old bug) tore down and re-created the listener on
-    // every media-query flip.
-  }, [query]);
-
-  return matches;
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }

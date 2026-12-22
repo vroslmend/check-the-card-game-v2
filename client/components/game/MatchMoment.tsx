@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useUISelector, type UIMachineSnapshot } from "@/context/GameUIContext";
 import { claimStampSlot } from "@/lib/stampQueue";
+import { settlesIn } from "@/components/cards/CardStage";
 
-// The stamp lands with the card (cardTravelTransition = 0.65s), together
-// with the pile pulse and the match chime.
-const MATCH_FLIGHT_MS = 650;
 const MATCH_HOLD_MS = 1100;
 const MATCH_SLOT_MS = 1400;
 
@@ -66,7 +64,7 @@ export function useMatchMoment(): MatchMomentInfo | null {
       if (!latest.isSpecial && !latest.emptiedHand) {
         // Land with the card, but never on top of another stamp (an
         // empty-hand match raises CHECK. from the same broadcast).
-        const delay = claimStampSlot(MATCH_SLOT_MS, MATCH_FLIGHT_MS);
+        const delay = claimStampSlot(MATCH_SLOT_MS, settlesIn());
         const arm = setTimeout(
           () => setMoment({ key: latest.id, caption: latest.message }),
           delay,

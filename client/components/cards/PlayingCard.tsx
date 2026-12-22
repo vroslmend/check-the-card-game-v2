@@ -43,6 +43,9 @@ interface PlayingCardProps {
   className?: string;
   /** Count rendered on the card back (deck stock pile). */
   backCount?: number;
+  /** How the card lay in the slot it is coming from, when that was the other
+   *  way up. It turns over from there as it mounts. */
+  turnFrom?: { up: boolean; card?: Card } | null;
 }
 
 export function PlayingCard({
@@ -51,10 +54,11 @@ export function PlayingCard({
   faceDown,
   className,
   backCount,
+  turnFrom = null,
 }: PlayingCardProps) {
   const showFront = !faceDown;
 
-  const lastCardRef = useRef<Card | undefined>(card);
+  const lastCardRef = useRef<Card | undefined>(card ?? turnFrom?.card);
   useEffect(() => {
     if (card) lastCardRef.current = card;
   }, [card]);
@@ -65,6 +69,14 @@ export function PlayingCard({
   // write triggers no re-render, so the face only appeared on the next
   // unrelated render ("face pops in late" on slow connections).
   const faceCard = card ?? lastCardRef.current;
+
+  // Only the turn a card makes on its way into a new slot waits for the card to
+  // be off the table. Turning over in place starts at once.
+  const arriving = useRef(!!turnFrom);
+  useEffect(() => {
+    arriving.current = false;
+  }, []);
+  const wait = arriving.current ? (showFront ? 0.08 : 0.24) : 0;
 
   // 2D flip: the container sweeps scaleX 1 → -1 (through 0 at the midpoint,
   // which reads exactly like a Y-rotation edge-on) while the faces
@@ -78,10 +90,10 @@ export function PlayingCard({
     <div className={className} onClick={onClick}>
       <motion.div
         className="relative w-full h-full"
-        initial={false}
+        initial={turnFrom ? (turnFrom.up ? "front" : "back") : false}
         variants={{ front: { scaleX: 1 }, back: { scaleX: -1 } }}
         animate={showFront ? "front" : "back"}
-        transition={{ duration: 0.5, ease: "easeInOut" }}
+        transition={{ duration: 0.5, ease: "easeInOut", delay: wait }}
       >
         <motion.div
           className="absolute w-full h-full"
@@ -91,7 +103,7 @@ export function PlayingCard({
           // transparent when style flushes skew or frames drop (Gecko), which
           // read as the card blinking out. The fade window stays inside the
           // near-edge-on part of the sweep, so no double image is visible.
-          transition={{ duration: 0.1, delay: 0.2 }}
+          transition={{ duration: 0.1, delay: wait + 0.2 }}
         >
           {faceCard && <PlayingCardRenderer card={faceCard} />}
         </motion.div>
@@ -100,7 +112,7 @@ export function PlayingCard({
           className="absolute w-full h-full"
           style={{ scaleX: -1 }}
           variants={{ front: { opacity: 0 }, back: { opacity: 1 } }}
-          transition={{ duration: 0.1, delay: 0.2 }}
+          transition={{ duration: 0.1, delay: wait + 0.2 }}
         >
           <CardBack count={backCount} />
         </motion.div>
