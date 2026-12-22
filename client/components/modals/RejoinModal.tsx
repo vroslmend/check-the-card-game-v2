@@ -92,7 +92,7 @@ export function RejoinModal() {
         }}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
-        className="sm:max-w-md p-0 overflow-hidden bg-surface border-hairline rounded-xl border"
+        className="gap-0 overflow-hidden p-0 font-game sm:max-w-md"
       >
         <form onSubmit={handleSubmit} className="relative p-6 md:p-8">
           <DialogHeader className="mb-6 text-center">
@@ -103,7 +103,7 @@ export function RejoinModal() {
               <DialogTitle
                 ref={titleRef}
                 tabIndex={-1}
-                className="text-3xl font-bold text-ink"
+                className="text-3xl font-extrabold tracking-tight text-ink"
               >
                 {shownInfo?.title || "Join Game"}
               </DialogTitle>
@@ -127,7 +127,7 @@ export function RejoinModal() {
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
                 placeholder="Enter your name"
-                className="rounded-xl border-hairline bg-surface h-12 px-4 text-lg text-center"
+                className="field h-12 rounded-full border-0 px-5 text-center text-lg font-bold focus-visible:ring-0"
                 onKeyDown={onKeyDown}
                 autoComplete="off"
               />
@@ -138,7 +138,7 @@ export function RejoinModal() {
             <Button
               type="submit"
               disabled={isBusy || !playerName.trim()}
-              className="w-full rounded-full px-8 py-6 h-auto action-key text-accent-ink"
+              className="action-key h-12 w-full rounded-full px-7 text-base font-bold text-accent-ink"
             >
               {isBusy ? (
                 <>

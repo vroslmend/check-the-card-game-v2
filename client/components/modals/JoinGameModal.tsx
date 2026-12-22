@@ -124,7 +124,7 @@ export function JoinGameModal({
                   onKeyDown={onKeyDown}
                   autoComplete="off"
                   maxLength={20}
-                  className="mt-2 h-12 w-full rounded-full border border-hairline bg-surface px-5 text-base text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-accent"
+                  className="field mt-2 h-12 w-full rounded-full px-5 text-base text-ink outline-none placeholder:text-ink-muted"
                 />
               </motion.div>
             ) : (
@@ -150,7 +150,7 @@ export function JoinGameModal({
                   autoComplete="off"
                   autoFocus
                   maxLength={12}
-                  className="mt-2 h-12 w-full rounded-full border border-hairline bg-surface px-5 text-center text-lg font-bold uppercase tracking-[0.3em] text-ink outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted focus:border-accent"
+                  className="field mt-2 h-12 w-full rounded-full px-5 text-center text-lg font-bold uppercase tracking-[0.3em] text-ink outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted"
                 />
                 <p className="mt-2 text-xs text-ink-muted">
                   Five characters, shown big in the host&apos;s lobby.
@@ -165,7 +165,7 @@ export function JoinGameModal({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="flex h-12 items-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"
+              className="soft-key flex h-12 items-center rounded-full px-5 text-sm font-bold"
               data-cursor-link
             >
               Back

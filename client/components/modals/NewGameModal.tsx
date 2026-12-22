@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { useUIActorRef, useUISelector } from "@/context/GameUIContext";
 import { ColdStartWaitNotice } from "@/components/modals/ColdStartWaitNotice";
-import { cn } from "@/lib/utils";
+import { Segments } from "@/components/ui/Segments";
 import { MAX_SEATS, MIN_SEATS } from "shared-types";
 
 const SEAT_CHOICES = Array.from(
@@ -69,13 +69,10 @@ export function NewGameModal({
         }}
         className="gap-0 p-6 font-game sm:max-w-md sm:p-8"
       >
-        <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
-          New table
-        </p>
         <DialogTitle
           ref={titleRef}
           tabIndex={-1}
-          className="mt-2 text-3xl font-extrabold tracking-tight text-ink"
+          className="text-3xl font-extrabold tracking-tight text-ink"
         >
           Create a game
         </DialogTitle>
@@ -97,37 +94,21 @@ export function NewGameModal({
             onKeyDown={onKeyDown}
             autoComplete="off"
             maxLength={20}
-            className="mt-2 h-12 w-full rounded-full border border-hairline bg-surface px-5 text-base text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-accent"
+            className="field mt-2 h-12 w-full rounded-full px-5 text-base text-ink outline-none placeholder:text-ink-muted"
           />
         </div>
 
         <div className="mt-6">
           <span className="text-sm font-semibold text-ink">Seats</span>
-          <div
-            className="mt-2 flex gap-2"
-            role="radiogroup"
-            aria-label="Table size"
-          >
-            {/* Selection is ink-filled, not accent: the Create pill stays the
-                one accent action on this sheet. */}
-            {SEAT_CHOICES.map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={n === maxPlayers}
-                onClick={() => setMaxPlayers(n)}
-                className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-full border text-sm font-bold transition-colors",
-                  n === maxPlayers
-                    ? "border-ink bg-ink text-ground"
-                    : "border-hairline bg-surface text-ink-muted hover:text-ink",
-                )}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          {/* Selection is ink-filled, not accent: the Create pill stays the one
+              accent action on this sheet. */}
+          <Segments
+            className="mt-2"
+            label="Table size"
+            options={SEAT_CHOICES}
+            value={maxPlayers}
+            onChange={setMaxPlayers}
+          />
           <p className="mt-2 text-xs text-ink-muted">
             A game can start once two players are seated.
           </p>

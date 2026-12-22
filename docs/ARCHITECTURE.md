@@ -32,6 +32,8 @@ Components animate with `motion/react`, dialogs and tooltips with CSS classes fr
 
 The deck is drawn in `client/components/cards/CardArt.tsx`, and the lobby, home page, rules and footer all use it. One red (`--accent`) does the backs, the red suits and the main button, and everything else is grey. Cards lie straight in their slots. An angle that travelled with a face-down card would let players follow it.
 
+Controls float in one material, the `.bubble` class. `client/components/ui/Bubble.tsx` springs a bubble to the size of what is in it. The action bar is one bubble that stays on screen and holds the hint, the buttons and the clock, and `ActionBarComponent.tsx` swaps what is inside when the question changes. While a move is in flight it keeps showing the question it was sent from.
+
 ## 2. One move, from click to every screen
 
 ```mermaid

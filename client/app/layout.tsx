@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 // light still sees the dark app unless they change it, so a light tint would
 // frame a dark board.
 export const viewport: Viewport = {
-  themeColor: "#121212",
+  themeColor: "#0c0c0e",
 };
 
 export default function RootLayout({

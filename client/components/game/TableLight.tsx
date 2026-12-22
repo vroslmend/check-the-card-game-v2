@@ -26,8 +26,11 @@ export const TableLight = ({ seats }: { seats: string[] }) => {
           : otherwise;
       const x = middle((r) => r.x + r.width / 2, box.x + box.width / 2);
       const y = middle((r) => r.y + r.height / 2, box.y + box.height / 2);
-      lamp.style.setProperty("--lamp-x", `${Math.round(x - box.x)}px`);
-      lamp.style.setProperty("--lamp-y", `${Math.round(y - box.y)}px`);
+      // From its own corner, which is above the table's: it runs up behind the
+      // header.
+      const from = lamp.getBoundingClientRect();
+      lamp.style.setProperty("--lamp-x", `${Math.round(x - from.x)}px`);
+      lamp.style.setProperty("--lamp-y", `${Math.round(y - from.y)}px`);
     };
     // It glides to the next player, but it does not chase a window being resized.
     lamp.dataset.gliding = "";

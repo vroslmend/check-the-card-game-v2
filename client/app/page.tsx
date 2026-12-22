@@ -475,9 +475,9 @@ function HomePage() {
         // fixed header ignores the margin it puts on body when a dialog hides the
         // scrollbar, so it needs the same margin itself, and inset-x-0 rather
         // than w-full for the margin to narrow it.
-        className="width-before-scroll-bar fixed inset-x-0 top-0 z-50 border-b border-hairline bg-ground"
+        className="width-before-scroll-bar pointer-events-none fixed inset-x-0 top-0 z-50"
       >
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-5 *:pointer-events-auto sm:px-8">
           <Link
             href="/"
             onClick={(e) => {
@@ -487,37 +487,34 @@ function HomePage() {
                 behavior: shouldReduceMotion ? "auto" : "smooth",
               });
             }}
-            className="flex items-center gap-3"
+            className="bubble press flex h-12 items-center gap-2.5 rounded-full pl-3.5 pr-5 text-xl font-extrabold tracking-tight text-ink"
           >
-            <BrandMark className="h-8" />
-            <span className="text-2xl font-extrabold tracking-tight text-ink">
-              Check!
-            </span>
+            <BrandMark className="h-7" />
+            Check!
           </Link>
 
-          <nav className="hidden items-center gap-8 lg:flex">
+          <nav className="bubble hidden h-12 items-center rounded-full p-1 lg:flex">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
-                className="relative text-sm font-semibold tracking-wide text-ink-muted transition-colors duration-300 hover:text-ink"
+                className="press flex h-10 items-center rounded-full px-4 text-sm font-bold text-ink-muted hover:bg-ink/10 hover:text-ink"
                 data-cursor-icon
               >
                 {item.label}
               </Link>
             ))}
-            <ThemeToggle />
+            <ThemeToggle className="h-10 w-10" />
           </nav>
 
-          <div className="lg:hidden">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsMobileMenuOpen(true)}
-            >
-              <Menu />
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(true)}
+            aria-label="Open the menu"
+            className="bubble press flex h-12 w-12 items-center justify-center rounded-full text-ink lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
         </div>
       </motion.header>
 
@@ -554,7 +551,7 @@ function HomePage() {
                 </Link>
               ))}
               <div className="mt-8">
-                <ThemeToggle />
+                <ThemeToggle className="bubble h-12 w-12" />
               </div>
             </nav>
           </motion.div>
@@ -646,7 +643,7 @@ function HomePage() {
                     <Button
                       size="lg"
                       onClick={handleCreateGame}
-                      className="rounded-full action-key px-8 py-4 text-lg font-bold text-accent-ink"
+                      className="action-key h-12 rounded-full px-7 text-lg font-bold text-accent-ink"
                     >
                       Create a lobby
                     </Button>
@@ -654,7 +651,7 @@ function HomePage() {
                       variant="outline"
                       size="lg"
                       onClick={handleJoinGame}
-                      className="rounded-full border border-hairline bg-surface px-8 py-4 text-lg font-bold text-ink hover:bg-surface-2"
+                      className="bubble press h-12 rounded-full border-0 px-7 text-lg font-bold text-ink"
                     >
                       <Users className="mr-2 h-4 w-4" />
                       Join a lobby
@@ -673,7 +670,7 @@ function HomePage() {
                         size="lg"
                         onClick={handleCreateGame}
                         data-cursor-link
-                        className="relative z-10 rounded-full action-key px-8 py-4 text-lg font-bold text-accent-ink"
+                        className="relative z-10 action-key h-12 rounded-full px-7 text-lg font-bold text-accent-ink"
                       >
                         <span className="pointer-events-none relative z-10 flex items-center gap-2">
                           Create a lobby
@@ -704,7 +701,7 @@ function HomePage() {
                         size="lg"
                         onClick={handleJoinGame}
                         data-cursor-link
-                        className="relative z-10 rounded-full border border-hairline bg-surface px-8 py-4 text-lg font-bold text-ink hover:bg-surface-2"
+                        className="relative z-10 bubble press h-12 rounded-full border-0 px-7 text-lg font-bold text-ink"
                       >
                         <Users className="mr-2 h-4 w-4" />
                         Join a lobby
@@ -816,7 +813,7 @@ function HomePage() {
                 <Button
                   size="lg"
                   onClick={handleCreateGame}
-                  className="rounded-full action-key px-12 py-4 text-lg font-bold text-accent-ink"
+                  className="action-key h-12 rounded-full px-10 text-lg font-bold text-accent-ink"
                   data-cursor-link
                 >
                   Create a lobby
@@ -825,7 +822,7 @@ function HomePage() {
                   variant="outline"
                   size="lg"
                   onClick={handleJoinGame}
-                  className="rounded-full border border-hairline bg-surface px-12 py-4 text-lg font-bold text-ink hover:bg-surface-2"
+                  className="bubble press h-12 rounded-full border-0 px-10 text-lg font-bold text-ink"
                   data-cursor-link
                 >
                   Join a lobby

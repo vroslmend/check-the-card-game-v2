@@ -22,6 +22,7 @@ import { NameCard } from "@/components/cards/CardArt";
 import { TableLight } from "./TableLight";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { BUBBLE_ICON } from "@/components/ui/Bubble";
 import { LearnCheckSheet } from "./LearnCheckSheet";
 import { cn } from "@/lib/utils";
 import { play } from "@/lib/sounds";
@@ -343,21 +344,21 @@ export const GameLobby = () => {
         : "w-24 sm:w-28 sideways:w-20 roomy:w-36";
 
   return (
-    <div className="relative isolate flex h-full w-full flex-col overflow-hidden bg-ground font-game [container-type:size]">
+    <div className="relative isolate flex h-full w-full flex-col overflow-hidden bg-[hsl(var(--table))] font-game [container-type:size]">
       <TableLight seats={[]} />
       <div className="flex h-14 shrink-0 items-center justify-between px-4 sideways:pointer-events-none sideways:absolute sideways:inset-x-0 sideways:top-0 sideways:*:pointer-events-auto md:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-ink"
+          className="bubble press flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-[1.0625rem] font-extrabold tracking-tight text-ink"
         >
-          <BrandMark className="h-6 rounded-[4px]" />
-          Check
+          <BrandMark className="h-6" />
+          Check!
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="bubble flex items-center rounded-full p-0.5">
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted transition-colors hover:text-ink disabled:opacity-60"
+            className={cn(BUBBLE_ICON, "disabled:opacity-60")}
             aria-label="Refresh lobby"
           >
             <RefreshCw
@@ -367,10 +368,13 @@ export const GameLobby = () => {
           <ThemeToggle />
           <button
             onClick={() => send({ type: "LEAVE_GAME" })}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"
+            className={cn(
+              BUBBLE_ICON,
+              "gap-1.5 text-sm font-bold sm:w-auto sm:px-3.5",
+            )}
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Leave</span>
+            <span className="sr-only sm:not-sr-only">Leave</span>
           </button>
         </div>
       </div>
@@ -454,7 +458,7 @@ export const GameLobby = () => {
             "mt-6 flex h-14 min-w-[12rem] items-center justify-center rounded-full px-8 text-base font-extrabold short:mt-3 short:h-11 sm:min-w-[16rem] roomy:mt-7 roomy:h-14",
             action.accent
               ? "action-key text-accent-ink"
-              : "border border-hairline bg-surface-2 text-ink-muted hover:text-ink",
+              : "bubble press text-ink-muted hover:text-ink",
           )}
         >
           {action.label}

@@ -391,10 +391,8 @@ export const RoundSummary = ({
               disabled={scoring}
               aria-pressed={localWantsRematch}
               className={cn(
-                "flex h-11 items-center rounded-full px-6 text-sm font-bold transition max-sm:px-4 disabled:opacity-40",
-                localWantsRematch
-                  ? "action-key text-accent-ink"
-                  : "border border-hairline bg-surface text-ink hover:border-ink-muted",
+                "flex h-11 items-center rounded-full px-6 text-sm font-bold max-sm:px-4 disabled:opacity-40",
+                localWantsRematch ? "action-key text-accent-ink" : "soft-key",
               )}
             >
               {localWantsRematch
@@ -407,7 +405,7 @@ export const RoundSummary = ({
               play("click");
               onToggleChat();
             }}
-            className="flex h-11 items-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink-muted max-sm:px-4 transition-colors hover:border-ink-muted hover:text-ink"
+            className="soft-key flex h-11 items-center rounded-full px-5 text-sm font-bold max-sm:px-4"
           >
             Table talk
           </button>

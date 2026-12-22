@@ -219,11 +219,13 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
   const beginCallCheckHold = useCallback(() => {
     if (!props.isMyTurn || holdTimer.current) return;
     setIsHoldingCallCheck(true);
-    holdTimer.current = setTimeout(() => {
-      endCallCheckHold();
-      sendEvent({ type: PlayerActionType.CALL_CHECK });
-    }, HOLD_MS);
-  }, [props.isMyTurn, sendEvent, endCallCheckHold]);
+    // It stays held after this, and so stays red, until the turn passes or the
+    // finger lifts.
+    holdTimer.current = setTimeout(
+      () => sendEvent({ type: PlayerActionType.CALL_CHECK }),
+      HOLD_MS,
+    );
+  }, [props.isMyTurn, sendEvent]);
 
   const getActions = useCallback((): Action[] => {
     const {
@@ -418,19 +420,19 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
           ? "Match it, or tap a different card"
           : `Got another ${props.topDiscardRank}? Tap it to match`;
       }
-      return "Waiting for the others to match or pass";
+      return "Waiting for the others";
     }
     if (abilityContext && isAbilityPlayer && isAbilitySelecting) {
       const { stage, maxPeekTargets, selectedSwapTargets } = abilityContext;
       if (stage === "peeking") {
         const most = maxPeekTargets ?? 1;
         return most > 1
-          ? `Tap up to ${most} cards to look at, yours or theirs`
-          : "Tap a card to look at, yours or theirs";
+          ? `Look at up to ${most} cards, yours or theirs`
+          : "Look at one card, yours or theirs";
       }
       if (stage === "swapping") {
         const picked = selectedSwapTargets?.length ?? 0;
-        if (picked === 0) return "Tap two cards to swap, yours or theirs";
+        if (picked === 0) return "Swap any two cards, yours or theirs";
         return picked === 1 ? "Tap the card to swap it with" : null;
       }
     }
@@ -438,14 +440,10 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
       return "Remember what you see";
     }
     if (isMyTurn && isDrawnCard(localPlayer.pendingDrawnCard)) {
-      const { card } = localPlayer.pendingDrawnCard;
-      const drawn = "rank" in card ? rankText(card.rank) : "card";
-      return localPlayer.pendingDrawnCard.source === "deck"
-        ? `Tap a card to replace it, or discard the ${drawn}`
-        : `Tap the card you want to replace with the ${drawn}`;
+      return "Tap a card to replace it";
     }
     if (!isMyTurn && decidingPlayerName) {
-      return `${decidingPlayerName} is choosing what to do with a card`;
+      return `${decidingPlayerName} is deciding`;
     }
 
     if (props.gameStage === GameStage.INITIAL_PEEK) {
@@ -454,7 +452,7 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
       if (props.peekExpireAt) return "Remember your bottom two";
       return localPlayer.isReady
         ? "Waiting for everyone to be ready"
-        : "You get one look at your bottom two cards";
+        : "One look at your bottom two cards";
     }
     if (props.gameStage === GameStage.FINAL_TURNS) {
       if (isMyTurn) return "Your last turn";

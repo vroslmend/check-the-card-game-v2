@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion, MotionConfig, type Variants } from "motion/react";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { BrandMark } from "@/components/ui/BrandMark";
 import type { ReactNode } from "react";
 import {
   AbilityTriptych,
@@ -128,19 +129,18 @@ export default function RulesContent() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-ground font-game text-ink">
-        <header className="sticky top-0 z-20 border-b border-hairline bg-ground">
-          <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-5 sm:px-8">
+        <header className="pointer-events-none sticky top-0 z-20">
+          <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-5 *:pointer-events-auto sm:px-8">
             <Link
               href="/"
               data-cursor-link
-              className={`group flex items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-1.5 ${FOCUS_RING}`}
+              className={`bubble press group flex h-10 items-center gap-2 rounded-full pl-2.5 pr-4 text-[1.0625rem] font-extrabold tracking-tight text-ink ${FOCUS_RING}`}
             >
-              <ChevronLeft className="h-4 w-4 text-ink-muted transition-colors group-hover:text-ink" />
-              <span className="text-lg font-bold tracking-tight text-ink">
-                Check
-              </span>
+              <ChevronLeft className="h-4 w-4 text-ink-muted transition-transform group-hover:-translate-x-0.5" />
+              <BrandMark className="h-6" />
+              Check!
             </Link>
-            <ThemeToggle />
+            <ThemeToggle className="bubble h-10 w-10" />
           </div>
         </header>
 

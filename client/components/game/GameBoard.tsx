@@ -97,7 +97,7 @@ const ForfeitNotice = ({ onLeave }: { onLeave: () => void }) => {
   if (dismissed) return null;
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-ground/80 p-4">
-      <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-hairline bg-surface p-8 text-center">
+      <div className="flex max-w-sm flex-col bubble items-center gap-4 rounded-[1.75rem] p-8 text-center">
         <h3 className="text-2xl font-extrabold text-ink">
           You are sitting out this round
         </h3>
@@ -225,7 +225,7 @@ export function GameBoard({ dealOnMount = false }: { dealOnMount?: boolean }) {
   };
 
   return (
-    <div className="relative h-screen w-full bg-ground flex flex-col overflow-hidden @container font-game">
+    <div className="has-bar relative h-screen w-full bg-[hsl(var(--table))] flex flex-col overflow-hidden @container font-game">
       <GameHeader />
       {/* CHECK's recede is momentary and returns to identity. A HELD scale
           here (the R12 end-of-round recede) made every layout-projected card
@@ -334,7 +334,7 @@ export function GameBoard({ dealOnMount = false }: { dealOnMount?: boolean }) {
               {/* Fixed height, so changing buttons and words never move the
                   table above them. */}
               {!endScene && (
-                <div className="flex h-[6.5rem] items-end justify-center pb-1 max-sm:h-[7.25rem] tiny:h-[5.25rem] sideways:absolute sideways:bottom-3 sideways:left-[calc(50%+var(--own)*var(--own-columns)/2+1.75rem)] sideways:right-2 sideways:h-auto sideways:pb-0">
+                <div className="flex h-28 items-center justify-center max-sm:h-[7.25rem] tiny:h-[5.25rem] sideways:absolute sideways:bottom-3 sideways:left-[calc(50%+var(--own)*var(--own-columns)/2+1.75rem)] sideways:right-2 sideways:h-auto sideways:justify-start">
                   <ActionBarComponent />
                 </div>
               )}

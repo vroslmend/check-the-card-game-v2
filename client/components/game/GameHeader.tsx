@@ -20,6 +20,7 @@ import {
 } from "@/context/GameUIContext";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { Bubble, BUBBLE_ICON } from "@/components/ui/Bubble";
 import { getVolume, isMuted, play, setMuted, setVolume } from "@/lib/sounds";
 
 const selectGameHeaderProps = (state: UIMachineSnapshot) => ({
@@ -27,9 +28,6 @@ const selectGameHeaderProps = (state: UIMachineSnapshot) => ({
   isSidePanelOpen: state.context.isSidePanelOpen,
   chatCount: state.context.currentGameState?.chat?.length ?? 0,
 });
-
-const ICON_BUTTON =
-  "flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink";
 
 export const GameHeader = () => {
   const { send } = useUIActorRef();
@@ -84,40 +82,77 @@ export const GameHeader = () => {
   };
 
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-ground px-4 font-game short:h-12 tiny:h-11 md:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="relative z-20 flex h-[var(--bar)] shrink-0 items-center justify-between px-3 font-game md:px-5">
+      <div className="flex min-w-0 items-center gap-2">
         <Link
           href="/"
-          className="group flex items-center gap-2 text-lg font-extrabold tracking-tight text-ink"
+          className="bubble press group flex h-10 items-center gap-2 rounded-full pl-2.5 pr-4 text-[1.0625rem] font-extrabold tracking-tight text-ink tiny:h-9 max-[23.5rem]:pr-3"
         >
           <ChevronLeft className="h-4 w-4 text-ink-muted transition-transform group-hover:-translate-x-0.5" />
-          <BrandMark className="h-6 rounded-[4px]" />
-          Check!
+          <BrandMark className="h-6" />
+          <span className="max-[23.5rem]:sr-only">Check!</span>
         </Link>
-        <span className="text-hairline" aria-hidden>
-          ·
-        </span>
         {gameId && (
-          <button
-            onClick={copyCode}
-            className="flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold tracking-widest text-ink-muted tabular-nums transition-colors hover:text-ink"
-            aria-label={copied ? "Code copied" : `Copy game code ${gameId}`}
-          >
-            {gameId}
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-accent" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-          </button>
+          <Bubble>
+            <button
+              onClick={copyCode}
+              className="press flex h-10 items-center rounded-full px-4 text-sm font-bold text-ink-muted hover:text-ink tiny:h-9"
+              aria-label={copied ? "Code copied" : `Copy game code ${gameId}`}
+            >
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.span
+                  key={copied ? "copied" : "code"}
+                  className={
+                    copied
+                      ? "flex items-center gap-1.5 text-ink"
+                      : "flex items-center gap-2 tracking-widest tabular-nums"
+                  }
+                  initial={{ opacity: 0, filter: "blur(5px)", scale: 0.9 }}
+                  animate={{
+                    opacity: 1,
+                    filter: "blur(0px)",
+                    scale: 1,
+                    transitionEnd: { filter: "none" },
+                  }}
+                  exit={{ opacity: 0, filter: "blur(5px)", scale: 0.9 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  {copied ? "Copied" : gameId}
+                  {copied ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-accent"
+                      strokeWidth={3}
+                    />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+          </Bubble>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="group relative">
+      <Bubble from="right" className="items-center p-0.5 tiny:p-0">
+        {/* The volume takes its room at once and the bubble stretches to show
+            it, so nothing to its right moves. */}
+        <div className="group flex items-center">
+          <div className="flex w-0 items-center overflow-hidden opacity-0 transition-opacity duration-200 group-hover:w-30 group-hover:opacity-100 group-has-focus-visible:w-30 group-has-focus-visible:opacity-100">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              onChange={(e) => changeVolume(Number(e.target.value))}
+              aria-label="Sound volume"
+              className="volume ml-4 mr-2 w-24 shrink-0"
+              style={{ "--at": muted ? 0 : volume } as React.CSSProperties}
+            />
+          </div>
           <button
             onClick={toggleMute}
-            className={ICON_BUTTON}
+            className={BUBBLE_ICON}
             aria-label={muted ? "Turn sound on" : "Turn sound off"}
           >
             {muted ? (
@@ -128,22 +163,6 @@ export const GameHeader = () => {
               <Volume2 className="h-4 w-4" />
             )}
           </button>
-          {/* Volume slider reveals to the left of the button, inline in the
-              header bar, on hover/focus of the button group. */}
-          <div className="pointer-events-none absolute right-full top-1/2 z-30 -translate-y-1/2 pr-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
-            <div className="flex items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-2 shadow-lg">
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => changeVolume(Number(e.target.value))}
-                aria-label="Sound volume"
-                className="h-1 w-24 cursor-pointer accent-accent"
-              />
-            </div>
-          </div>
         </div>
 
         <ThemeToggle />
@@ -153,7 +172,7 @@ export const GameHeader = () => {
             play("click");
             send({ type: "TOGGLE_SIDE_PANEL" });
           }}
-          className={`relative ${ICON_BUTTON}`}
+          className={`relative ${BUBBLE_ICON}`}
           aria-label={
             hasUnread ? "Toggle side panel (new messages)" : "Toggle side panel"
           }
@@ -180,13 +199,8 @@ export const GameHeader = () => {
               aria-hidden
             />
           )}
-          <span className="sr-only">
-            {hasUnread
-              ? "Toggle side panel (new messages)"
-              : "Toggle side panel"}
-          </span>
         </button>
-      </div>
+      </Bubble>
     </header>
   );
 };
