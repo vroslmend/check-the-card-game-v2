@@ -22,6 +22,8 @@ interface RoundSummaryProps {
   playerTotals: Record<string, number>;
   /** Non-host players who have signalled they want a rematch (advisory tally). */
   rematchVotes: string[];
+  /** The server is still scoring and would drop a press without a word. */
+  scoring: boolean;
   onPlayAgain: () => void;
   onRequestPlayAgain: () => void;
   onLeave: () => void;
@@ -75,6 +77,7 @@ export const RoundSummary = ({
   playerWins,
   playerTotals,
   rematchVotes,
+  scoring,
   onPlayAgain,
   onRequestPlayAgain,
   onLeave,
@@ -369,7 +372,8 @@ export const RoundSummary = ({
                 play("click");
                 onPlayAgain();
               }}
-              className="flex h-11 items-center rounded-full bg-accent px-6 text-sm font-bold text-accent-ink transition-colors hover:bg-accent/90"
+              disabled={scoring}
+              className="flex h-11 items-center rounded-full bg-accent px-6 text-sm font-bold text-accent-ink transition hover:bg-accent/90 disabled:opacity-40"
             >
               Play again
             </button>
@@ -379,9 +383,10 @@ export const RoundSummary = ({
                 play("click");
                 onRequestPlayAgain();
               }}
+              disabled={scoring}
               aria-pressed={localWantsRematch}
               className={cn(
-                "flex h-11 items-center rounded-full px-6 text-sm font-bold transition-colors",
+                "flex h-11 items-center rounded-full px-6 text-sm font-bold transition disabled:opacity-40",
                 localWantsRematch
                   ? "bg-accent text-accent-ink hover:bg-accent/90"
                   : "border border-hairline bg-surface text-ink hover:border-ink-muted",
