@@ -1,0 +1,19 @@
+/* Opacity as well as the dash: a round cap paints a dot at the start of a
+   stroke that has not begun. */
+.pen {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: write 1s cubic-bezier(0.4, 0.15, 0.45, 0.95) forwards;
+}
+
+@keyframes write {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}

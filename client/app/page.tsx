@@ -3,14 +3,12 @@
 import {
   useState,
   useEffect,
-  useRef,
   useCallback,
   useTransition,
   type ReactNode,
 } from "react";
 import {
   motion,
-  useInView,
   AnimatePresence,
   useReducedMotion,
   type Variants,
@@ -20,11 +18,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Users, ArrowRight, Check, Menu, X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
-import {
-  Signature,
-  secondSignature,
-  thirdSignature,
-} from "@/components/ui/Signature";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { NewGameModal } from "@/components/modals/NewGameModal";
 import { JoinGameModal } from "@/components/modals/JoinGameModal";
 import { useDevice } from "@/context/DeviceContext";
@@ -418,25 +412,6 @@ const StorySection = ({
   </section>
 );
 
-/** Draws each signature once their spot scrolls into view. */
-const SignatureInView = () => {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: 0.5 });
-  // The signatures are drawings with no text in them, so the link they sit in
-  // has nothing of its own to announce. Its aria-label carries the names.
-  return (
-    <span
-      ref={ref}
-      className="inline-flex items-center gap-2 min-[360px]:gap-6"
-      aria-hidden
-    >
-      <Signature isInView={inView} />
-      <Signature isInView={inView} data={secondSignature} />
-      <Signature isInView={inView} data={thirdSignature} />
-    </span>
-  );
-};
-
 function HomePage() {
   const [showNewGame, setShowNewGame] = useState(false);
   const [showJoinGame, setShowJoinGame] = useState(false);
@@ -444,10 +419,8 @@ function HomePage() {
   const [showMark, setShowMark] = useState(false);
   const [isAnnouncing, setIsAnnouncing] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isPrecisionHovered, setIsPrecisionHovered] = useState(false);
   const { isMobile } = useDevice();
   const [, startTransition] = useTransition();
-  const precisionHoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const shouldReduceMotion = useReducedMotion();
 
@@ -936,77 +909,7 @@ function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-hairline bg-surface-2">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-y-4 px-5 py-6 text-center sm:grid-cols-3 sm:px-8 sm:text-left">
-          <div className="hidden items-center gap-3 justify-self-start sm:flex">
-            <BrandMark className="h-6 rounded-[4px]" />
-            <span className="text-lg font-bold text-ink">Check!</span>
-          </div>
-          <div className="flex items-center justify-center text-sm font-normal text-ink-muted">
-            <div className="flex flex-row items-center gap-x-2">
-              <span>© {new Date().getFullYear()} Check Card Game.</span>
-              <div className="hidden sm:block">|</div>
-              <div
-                className="flex items-center"
-                onMouseEnter={() => {
-                  if (precisionHoverTimeoutRef.current) {
-                    clearTimeout(precisionHoverTimeoutRef.current);
-                  }
-                  setIsPrecisionHovered(true);
-                }}
-                onMouseLeave={() => {
-                  precisionHoverTimeoutRef.current = setTimeout(() => {
-                    setIsPrecisionHovered(false);
-                  }, 500);
-                }}
-                data-cursor-icon
-              >
-                <span>Crafted with&nbsp;</span>
-                <div className="relative h-6 min-w-[5rem]">
-                  <AnimatePresence>
-                    {isPrecisionHovered ? (
-                      <motion.span
-                        key="passion"
-                        className="absolute inset-0 flex items-center justify-start"
-                        initial={{ opacity: 0, y: 5 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -5 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                      >
-                        brainrot.
-                      </motion.span>
-                    ) : (
-                      <motion.span
-                        key="precision"
-                        className="absolute inset-0 flex items-center justify-start"
-                        initial={{ opacity: 1, y: 0 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 5 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                      >
-                        precision.
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-center gap-2 text-sm font-normal text-ink-muted sm:justify-self-end">
-            <span>Made by</span>
-            <a
-              href="https://github.com/vroslmend/check-the-card-game-v2"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Ammar, Farhan and Jawad, on GitHub"
-              className="inline-flex items-center transition-colors hover:text-accent"
-              data-cursor-icon
-            >
-              <SignatureInView />
-            </a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
