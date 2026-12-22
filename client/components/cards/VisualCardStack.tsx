@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { PublicCard } from "shared-types";
-import { PlayingCard } from "./PlayingCard";
+import { CardFace } from "./CardArt";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "motion/react";
-import { TableCard } from "./TableCard";
+import { TableCard, restingAngle } from "./TableCard";
 import { landsIn } from "./CardStage";
 import { Equal, Lock } from "lucide-react";
 
@@ -21,7 +21,6 @@ interface VisualCardStackProps {
   isSealed?: boolean;
   /** A matching window is open on this pile's top card. */
   isMatchTarget?: boolean;
-  className?: string;
 }
 
 export const VisualCardStack = ({
@@ -34,7 +33,6 @@ export const VisualCardStack = ({
   onClick,
   isSealed = false,
   isMatchTarget = false,
-  className,
 }: VisualCardStackProps) => {
   const hasCards = count > 0;
 
@@ -47,6 +45,7 @@ export const VisualCardStack = ({
     return () => clearTimeout(t);
   }, [topId]);
   const topInFlight = landedId !== topId;
+  const secondId = secondCard?.id;
 
   return (
     <div className="flex flex-col items-center">
@@ -54,47 +53,69 @@ export const VisualCardStack = ({
         aria-label={`${title}${count ? ` (${count})` : ""}`}
         onClick={onClick}
         className={cn(
-          "relative w-[var(--own)] aspect-[5/7] rounded-playing",
-          canInteract
-            ? "cursor-pointer transition-[filter] hover:brightness-110"
-            : "cursor-default",
-          className,
+          "table-slot relative aspect-[5/7] w-[var(--pile)] rounded-playing [--w:var(--pile)]",
+          canInteract ? "cursor-pointer" : "cursor-default",
         )}
       >
-        <div
-          aria-hidden
-          className="absolute inset-0 rounded-playing border border-hairline"
-        />
-        {/* A still card under the top one keeps the pile whole while the top
-            card flies away or a new one is on its way in. */}
-        {count > 1 && (
-          <div className="absolute inset-0" aria-hidden>
-            {!faceDown && secondCard && "rank" in secondCard ? (
-              <PlayingCard card={secondCard} className="h-full w-full" />
-            ) : (
-              <PlayingCard faceDown className="h-full w-full" />
-            )}
-          </div>
-        )}
+        {/* What is left of the pile, under the card on top of it. A deck gets
+            thinner as it runs out. */}
+        {count > 1 &&
+          (faceDown ? (
+            <div
+              aria-hidden
+              className="card-pile absolute inset-0 rounded-playing"
+              style={
+                {
+                  "--layers": Math.min(6, Math.ceil(count / 8)),
+                  rotate: `${restingAngle("deck", "")}deg`,
+                } as React.CSSProperties
+              }
+            >
+              <div className="card-stock card-stock-back h-full w-full rounded-playing" />
+            </div>
+          ) : (
+            <>
+              {count > 2 && (
+                <div
+                  aria-hidden
+                  className="card-stock card-stock-front absolute inset-0 rounded-playing"
+                  style={{
+                    rotate: `${-restingAngle("discard", secondId ?? "")}deg`,
+                  }}
+                />
+              )}
+              {secondCard && "rank" in secondCard && (
+                <div
+                  aria-hidden
+                  className="absolute inset-0"
+                  style={{
+                    rotate: `${restingAngle("discard", secondCard.id)}deg`,
+                  }}
+                >
+                  <CardFace card={secondCard} />
+                </div>
+              )}
+            </>
+          ))}
         {hasCards && topCard && (
           <TableCard
             key={topCard.id}
             id={topCard.id}
             place={faceDown ? "deck" : "discard"}
             card={!faceDown && "rank" in topCard ? topCard : undefined}
-            backCount={faceDown ? count : undefined}
+            data-interactive={canInteract}
+            // Standing a little proud of the pile is how a card says it can be
+            // taken.
+            data-offered={canInteract}
           />
         )}
-        {/* Highlight as an inset accent border drawn OVER the stacked cards
-            rather than an outer ring: an outer ring left the card's own
-            hairline border visible as a gray seam between the ring and the
-            white face in light mode. Coplanar with (and above) that border,
-            this hugs the face cleanly and renders crisp at the corners. */}
-        {canInteract && (
-          <div
+        {faceDown && (
+          <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-playing border-2 border-accent"
-          />
+            className="absolute left-1/2 top-full mt-[calc(var(--w)*0.075+0.35rem)] -translate-x-1/2 text-[0.8125rem] font-bold tabular-nums text-ink-muted"
+          >
+            {count}
+          </span>
         )}
         {/* Chips wait for the card to land (topInFlight). Sealed = "can't be
             DRAWN this turn" — but while the matching window is open the pile
@@ -106,7 +127,7 @@ export const VisualCardStack = ({
             <motion.span
               key="seal"
               aria-label="Sealed: can't be drawn this turn"
-              className="absolute -top-2 -right-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
+              className="absolute -bottom-2 -left-2 z-20 rounded-full bg-[hsl(var(--paper))] p-1.5 text-[hsl(var(--paper-ink))] shadow-md"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.6 }}
@@ -119,7 +140,7 @@ export const VisualCardStack = ({
             <motion.span
               key="match"
               aria-label="Matching window open"
-              className="absolute -top-2 -left-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
+              className="absolute -bottom-2 -left-2 z-20 rounded-full bg-[hsl(var(--paper))] p-1.5 text-[hsl(var(--paper-ink))] shadow-md"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.6 }}

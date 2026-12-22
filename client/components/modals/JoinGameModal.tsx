@@ -177,7 +177,7 @@ export function JoinGameModal({
             type="button"
             onClick={handleNextStep}
             disabled={isLoading}
-            className="flex h-12 items-center gap-2 rounded-full bg-accent px-7 text-base font-bold text-accent-ink transition-colors hover:bg-accent/90 disabled:cursor-wait disabled:opacity-70"
+            className="flex h-12 items-center gap-2 rounded-full action-key px-7 text-base font-bold text-accent-ink disabled:cursor-wait disabled:opacity-70"
             data-cursor-link
           >
             {/* Constant label + arrow/spinner swap keeps the button the same

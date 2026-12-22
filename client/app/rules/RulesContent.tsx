@@ -214,8 +214,8 @@ export default function RulesContent() {
             <p>Three things live on the table:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
-                <Term>The draw pile</Term>: face down. The remaining count sits
-                right on the top card’s back.
+                <Term>The draw pile</Term>: face down. The number under it is
+                how many cards are left.
               </li>
               <li>
                 <Term>The discard pile</Term>: face up. Only the top card
@@ -448,7 +448,7 @@ export default function RulesContent() {
                 <Link
                   href="/"
                   data-cursor-link
-                  className={`flex h-14 items-center justify-center gap-2 rounded-full bg-accent px-8 text-base font-bold text-accent-ink transition-colors hover:bg-accent/90 ${FOCUS_RING}`}
+                  className={`flex h-14 items-center justify-center gap-2 rounded-full action-key px-8 text-base font-bold text-accent-ink ${FOCUS_RING}`}
                 >
                   Play a round
                   <ArrowRight className="h-4 w-4" />

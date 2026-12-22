@@ -129,7 +129,7 @@ export const PileDiagram = ({
     label={
       sealed
         ? "The draw pile beside the discard pile, which carries a lock chip: sealed, it can't be drawn from this turn"
-        : `The face-down draw pile with its count on the back, the face-up discard pile${showHand ? ", and a player's two-by-two hand" : ""}`
+        : `The face-down draw pile, the face-up discard pile${showHand ? ", and a player's two-by-two hand" : ""}`
     }
     caption={
       sealed ? (
@@ -143,7 +143,7 @@ export const PileDiagram = ({
   >
     <div className="flex flex-wrap items-start justify-center gap-8 sm:gap-12">
       <Pile label="Draw pile">
-        <SizedCard faceDown backCount={39} />
+        <SizedCard faceDown />
       </Pile>
       <Pile label="Discard pile">
         <SizedCard

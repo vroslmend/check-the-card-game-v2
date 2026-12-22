@@ -16,12 +16,14 @@ import {
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Users, ArrowRight, Check, Menu, X } from "lucide-react";
+import { Users, ArrowRight, Menu, X } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { NewGameModal } from "@/components/modals/NewGameModal";
 import { JoinGameModal } from "@/components/modals/JoinGameModal";
 import { useDevice } from "@/context/DeviceContext";
+import { CardBack } from "@/components/cards/CardBack";
+import { CardFace } from "@/components/cards/CardArt";
 import { PlayingCard } from "@/components/cards/PlayingCard";
 import type { Card } from "shared-types";
 import { Suit, CardRank, MAX_SEATS, MIN_SEATS } from "shared-types";
@@ -111,7 +113,6 @@ const REVEAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
  *  swing produces the opposite. `open` is the hovered pose. */
 const CARD_W = 166;
 const CARD_H = Math.round((CARD_W * 7) / 5);
-const CARD_R = Math.round(CARD_W * 0.1);
 const FAN = [
   {
     id: "hero-1",
@@ -151,85 +152,12 @@ const FAN = [
   },
 ];
 
-/** Nunito Sans carries no heart, so the key art draws one. Same path here, so
- *  the two surfaces stay identical, and the other three are drawn onto the same
- *  24 box at the same weight — a typeface's pips would arrive at four different
- *  sizes and turn the hand into four fonts. The club is circles rather than one
- *  contour: three lobes and a stem in a single path have to wind the same way
- *  or the overlaps punch holes in each other. */
-const PIP_SHAPES: Record<Suit, ReactNode> = {
-  [Suit.Hearts]: (
-    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-  ),
-  [Suit.Spades]: (
-    <path d="M12 2L6.5 8.5C4.5 10.7 4 12.2 4 13.5A4.5 4.5 0 0 0 11 17.2L10 22h4l-1-4.8a4.5 4.5 0 0 0 7-3.7c0-1.3-.5-2.8-2.5-5L12 2z" />
-  ),
-  [Suit.Diamonds]: <path d="M12 2.5L19.5 12 12 21.5 4.5 12z" />,
-  [Suit.Clubs]: (
-    <>
-      <circle cx="12" cy="6.8" r="4.2" />
-      <circle cx="8" cy="13" r="4.2" />
-      <circle cx="16" cy="13" r="4.2" />
-      <path d="M12 13c0 4 1 6.5 2.4 9h-4.8c1.4-2.5 2.4-5 2.4-9z" />
-    </>
-  ),
-};
-
-const Pip = ({ suit, size }: { suit: Suit; size: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    {PIP_SHAPES[suit]}
-  </svg>
-);
-
-/** The key art's card, not the table's. The board card centres its rank with no
- *  corner index, which caps a fan at about a third of overlap before the rank
- *  disappears; this face carries corner ranks, so it reads at the key art's 42%. */
-const ArtCard = ({ faceUp, suit }: { faceUp: boolean; suit: Suit }) => (
-  <div
-    className={
-      faceUp
-        ? "flex items-center justify-center border-2 border-hairline bg-surface"
-        : "flex items-center justify-center bg-accent"
-    }
-    style={{ width: CARD_W, height: CARD_H, borderRadius: CARD_R }}
-  >
-    {faceUp ? (
-      <div
-        className={
-          suit === Suit.Hearts || suit === Suit.Diamonds
-            ? "flex h-full w-full flex-col justify-between text-accent"
-            : "flex h-full w-full flex-col justify-between text-ink"
-        }
-        style={{ padding: 20 }}
-      >
-        <span
-          className="font-extrabold leading-none"
-          style={{ fontSize: Math.round(CARD_W * 0.27) }}
-        >
-          A
-        </span>
-        <span className="flex justify-center">
-          <Pip suit={suit} size={Math.round(CARD_W * 0.38)} />
-        </span>
-        <span
-          className="text-right font-extrabold leading-none"
-          style={{ fontSize: Math.round(CARD_W * 0.27) }}
-        >
-          A
-        </span>
-      </div>
-    ) : (
-      <Check
-        className="text-accent-ink"
-        strokeWidth={3}
-        style={{
-          width: Math.round(CARD_W * 0.22),
-          height: Math.round(CARD_W * 0.22),
-        }}
-      />
-    )}
-  </div>
-);
+const ArtCard = ({ faceUp, suit }: { faceUp: boolean; suit: Suit }) =>
+  faceUp ? (
+    <CardFace card={{ id: suit, suit, rank: CardRank.Ace }} />
+  ) : (
+    <CardBack />
+  );
 
 /** Both faces of one card on a shared 3D plane, so `flipped` turns the card
  *  over rather than crossfading it. The back face is the other side of the same
@@ -259,21 +187,19 @@ const FlipCard = ({
       }}
     >
       <div
-        className="absolute inset-0 shadow-[0_26px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_26px_50px_rgba(0,0,0,0.55)]"
+        className="absolute inset-0 rounded-playing shadow-[0_26px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_26px_50px_rgba(0,0,0,0.55)]"
         style={{
           backfaceVisibility: "hidden",
           WebkitBackfaceVisibility: "hidden",
-          borderRadius: CARD_R,
         }}
       >
         <ArtCard faceUp={faceUp} suit={suit} />
       </div>
       <div
-        className="absolute inset-0 shadow-[0_26px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_26px_50px_rgba(0,0,0,0.55)]"
+        className="absolute inset-0 rounded-playing shadow-[0_26px_50px_rgba(0,0,0,0.18)] dark:shadow-[0_26px_50px_rgba(0,0,0,0.55)]"
         style={{
           backfaceVisibility: "hidden",
           WebkitBackfaceVisibility: "hidden",
-          borderRadius: CARD_R,
           transform: "rotateY(180deg)",
         }}
       >
@@ -305,6 +231,7 @@ const HeroFan = ({ open }: { open: boolean }) => {
 
   return (
     <div className="relative h-[192px] w-[276px] sm:h-[240px] sm:w-[345px] lg:h-[320px] lg:w-[460px]">
+      <span aria-hidden className="hand-light" />
       <div className="absolute left-0 top-0 h-[320px] w-[460px] origin-top-left scale-[0.6] sm:scale-75 lg:scale-100">
         {FAN.map((slot, i) => (
           <motion.div
@@ -635,7 +562,7 @@ function HomePage() {
       </AnimatePresence>
 
       <main className="flex-1">
-        <section className="relative flex min-h-[100svh] items-center">
+        <section className="relative isolate flex min-h-[100svh] items-center overflow-clip">
           <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-12 px-5 pb-16 pt-24 sm:px-8 lg:flex-row lg:justify-between lg:gap-16">
             <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
               <motion.div
@@ -719,7 +646,7 @@ function HomePage() {
                     <Button
                       size="lg"
                       onClick={handleCreateGame}
-                      className="rounded-full bg-accent px-8 py-4 text-lg font-bold text-accent-ink hover:bg-accent/90"
+                      className="rounded-full action-key px-8 py-4 text-lg font-bold text-accent-ink"
                     >
                       Create a lobby
                     </Button>
@@ -746,7 +673,7 @@ function HomePage() {
                         size="lg"
                         onClick={handleCreateGame}
                         data-cursor-link
-                        className="relative z-10 rounded-full bg-accent px-8 py-4 text-lg font-bold text-accent-ink hover:bg-accent/90"
+                        className="relative z-10 rounded-full action-key px-8 py-4 text-lg font-bold text-accent-ink"
                       >
                         <span className="pointer-events-none relative z-10 flex items-center gap-2">
                           Create a lobby
@@ -889,7 +816,7 @@ function HomePage() {
                 <Button
                   size="lg"
                   onClick={handleCreateGame}
-                  className="rounded-full bg-accent px-12 py-4 text-lg font-bold text-accent-ink hover:bg-accent/90"
+                  className="rounded-full action-key px-12 py-4 text-lg font-bold text-accent-ink"
                   data-cursor-link
                 >
                   Create a lobby

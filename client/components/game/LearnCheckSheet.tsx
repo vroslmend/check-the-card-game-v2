@@ -180,7 +180,7 @@ export function LearnCheckSheet({
                 {page < PAGES.length - 1 ? (
                   <button
                     onClick={() => flip(1)}
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-bold text-accent-ink hover:bg-accent/90"
+                    className="flex h-9 items-center gap-1.5 rounded-full action-key px-4 text-sm font-bold text-accent-ink"
                   >
                     Next
                     <ArrowRight className="h-4 w-4" />
@@ -188,7 +188,7 @@ export function LearnCheckSheet({
                 ) : (
                   <button
                     onClick={onClose}
-                    className="flex h-9 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink hover:bg-accent/90"
+                    className="flex h-9 items-center rounded-full action-key px-4 text-sm font-bold text-accent-ink"
                   >
                     Got it
                   </button>

@@ -169,7 +169,10 @@
   position: absolute;
   inset: 0;
   border-radius: calc(var(--card) * 0.075);
-  box-shadow: 0 6px 18px hsl(0 0% 0% / 0.22);
+  box-shadow:
+    0 calc(var(--card) * 0.02) 0 hsl(var(--paper-edge)),
+    0 calc(var(--card) * 0.04) calc(var(--card) * 0.1) hsl(0 0% 0% / 0.3),
+    0 calc(var(--card) * 0.1) calc(var(--card) * 0.24) hsl(0 0% 0% / 0.2);
 }
 
 .back > * {
@@ -187,8 +190,9 @@
 
 .suit {
   display: block;
-  margin-top: 0.12em;
-  font-size: 0.85em;
+  margin-top: 0.22em;
+  width: 92%;
+  margin-inline: auto;
 }
 
 .lowerIndex {

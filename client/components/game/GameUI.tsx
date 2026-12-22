@@ -51,7 +51,7 @@ const SupersededNotice = () => {
         </p>
         <button
           onClick={() => send({ type: "RETRY_REJOIN" })}
-          className="rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-accent-ink hover:bg-accent/90"
+          className="rounded-full action-key px-6 py-2.5 text-sm font-bold text-accent-ink"
         >
           Play here instead
         </button>

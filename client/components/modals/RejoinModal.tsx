@@ -138,7 +138,7 @@ export function RejoinModal() {
             <Button
               type="submit"
               disabled={isBusy || !playerName.trim()}
-              className="w-full rounded-full px-8 py-6 h-auto bg-accent text-accent-ink hover:bg-accent/90"
+              className="w-full rounded-full px-8 py-6 h-auto action-key text-accent-ink"
             >
               {isBusy ? (
                 <>

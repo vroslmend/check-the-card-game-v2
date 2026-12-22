@@ -201,7 +201,7 @@ export const RoundSummary = ({
 
   return (
     <motion.div
-      className="absolute inset-x-0 bottom-0 z-50 border-t border-hairline bg-surface font-game"
+      className="absolute inset-x-0 bottom-0 z-50 table-tray font-game"
       initial={reduced ? { y: 0 } : { y: "100%" }}
       animate={{ y: 0 }}
       exit={{ y: "100%" }}
@@ -232,10 +232,10 @@ export const RoundSummary = ({
             className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-3 broad:grid broad:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] broad:gap-x-10"
           >
             <div className="broad:sticky broad:top-0 broad:row-span-2 broad:self-start">
-              <p className="truncate text-xs font-semibold uppercase tracking-widest text-ink-muted">
+              <p className="truncate text-sm font-bold text-ink-muted">
                 Round {roundNumber}
               </p>
-              <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-ink tiny:mt-0 tiny:text-2xl sm:text-4xl">
+              <h2 className="mt-1 text-4xl font-black tracking-tight text-ink tiny:mt-0 tiny:text-2xl sm:text-5xl broad:text-4xl">
                 {title}
               </h2>
               {winners.length > 0 && (
@@ -359,7 +359,7 @@ export const RoundSummary = ({
               className="pointer-events-none absolute inset-x-0 bottom-0 flex h-8 items-end justify-center"
               style={{
                 background:
-                  "linear-gradient(to top, var(--color-surface), hsl(var(--surface) / 0))",
+                  "linear-gradient(to top, hsl(var(--tray)), hsl(var(--tray) / 0))",
               }}
             >
               <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
@@ -378,7 +378,7 @@ export const RoundSummary = ({
                 onPlayAgain();
               }}
               disabled={scoring}
-              className="flex h-11 items-center rounded-full bg-accent px-6 text-sm max-sm:px-4 font-bold text-accent-ink transition hover:bg-accent/90 disabled:opacity-40"
+              className="flex h-11 items-center action-key rounded-full px-6 text-[0.9375rem] max-sm:px-4 font-extrabold text-accent-ink disabled:opacity-40"
             >
               Play again
             </button>
@@ -393,7 +393,7 @@ export const RoundSummary = ({
               className={cn(
                 "flex h-11 items-center rounded-full px-6 text-sm font-bold transition max-sm:px-4 disabled:opacity-40",
                 localWantsRematch
-                  ? "bg-accent text-accent-ink hover:bg-accent/90"
+                  ? "action-key text-accent-ink"
                   : "border border-hairline bg-surface text-ink hover:border-ink-muted",
               )}
             >

@@ -1,10 +1,37 @@
 import React from "react";
 import type { Action } from "./ActionBarComponent";
+import { Suit } from "shared-types";
+import { SuitMark, isRedSuit } from "@/components/cards/CardArt";
 import { cn } from "@/lib/utils";
 import { play } from "@/lib/sounds";
 
 /** Holding a button for this long confirms it. */
 export const HOLD_MS = 1000;
+
+const SUIT_OF: Record<string, Suit> = {
+  "♥": Suit.Hearts,
+  "♦": Suit.Diamonds,
+  "♣": Suit.Clubs,
+  "♠": Suit.Spades,
+};
+
+/** A card named on a button gets the deck's own suit, not the font's. */
+const Words = ({ text }: { text: string }) => {
+  const suit = SUIT_OF[text.at(-1) ?? ""];
+  if (!suit) return text;
+  return (
+    <span className="flex items-center gap-1">
+      {text.slice(0, -1)}
+      <SuitMark
+        suit={suit}
+        className={cn(
+          "h-[0.9em] w-[0.9em]",
+          isRedSuit(suit) && "text-[hsl(var(--suit-red))]",
+        )}
+      />
+    </span>
+  );
+};
 
 const ActionButton: React.FC<{ action: Action }> = ({ action }) => {
   const {
@@ -24,9 +51,9 @@ const ActionButton: React.FC<{ action: Action }> = ({ action }) => {
       className={cn(
         // CSS-only press and hover feedback: a JS press pose can strand when
         // the pointer sequence breaks, and a pseudo-class cannot.
-        "relative flex h-11 shrink-0 select-none items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-5 text-[0.9375rem] font-bold transition-[background-color,color,scale,opacity] duration-150 enabled:active:scale-95 tiny:h-10 tiny:px-4 tiny:text-sm sideways:max-lg:px-3",
+        "relative flex h-11 shrink-0 select-none items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-5 text-[0.9375rem] font-extrabold transition-[background-color,color,scale,opacity] duration-150 tiny:h-10 tiny:px-4 tiny:text-sm sideways:max-lg:px-3",
         variant === "primary"
-          ? "bg-accent text-accent-ink enabled:hover:bg-accent/90"
+          ? "action-key text-accent-ink"
           : "text-ink enabled:hover:bg-ink/10",
         "disabled:cursor-not-allowed disabled:opacity-45",
       )}
@@ -58,7 +85,7 @@ const ActionButton: React.FC<{ action: Action }> = ({ action }) => {
         />
       )}
       <span className={cn("relative", isHeld && "text-accent-ink")}>
-        {text}
+        <Words text={text} />
       </span>
     </button>
   );

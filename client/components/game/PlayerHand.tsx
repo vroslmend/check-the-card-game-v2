@@ -194,7 +194,7 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
           <div key={index} className="relative aspect-[5/7]">
             <div
               aria-hidden
-              className="absolute inset-0 rounded-playing border border-hairline"
+              className="table-slot absolute inset-0 rounded-playing"
             />
             {content}
           </div>

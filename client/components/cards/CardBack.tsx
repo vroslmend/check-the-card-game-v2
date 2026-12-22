@@ -1,24 +1,22 @@
-"use client";
-
-import { Check } from "lucide-react";
-
-interface CardBackProps {
-  /** When set (deck stock pile), the count renders instead of the mark. */
-  count?: number;
-}
-
-export function CardBack({ count }: CardBackProps) {
-  // The faint inner edge is what keeps two backs that touch or overlap from
-  // melting into one red shape.
+/** The back of a card, at any size: the game's mark on a weave of itself. */
+export function CardBack() {
   return (
-    <div className="relative w-full h-full rounded-playing bg-accent flex items-center justify-center overflow-hidden shadow-[inset_0_0_0_1px_hsl(var(--accent-ink)/0.14)] @container/back">
-      {typeof count === "number" ? (
-        <span className="card-back-count font-game font-bold leading-none text-accent-ink">
-          {count}
-        </span>
-      ) : (
-        <Check className="w-[22%] h-[22%] text-accent-ink" strokeWidth={3} />
-      )}
+    <div className="card-stock card-stock-back relative h-full w-full rounded-playing">
+      <span aria-hidden className="card-weave absolute inset-0" />
+      <svg
+        viewBox="0 0 100 140"
+        aria-hidden
+        className="absolute inset-0 h-full w-full"
+      >
+        <path
+          d="M33 71l12 14 23-30"
+          fill="none"
+          stroke="hsl(var(--accent-ink))"
+          strokeWidth={9.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </div>
   );
 }

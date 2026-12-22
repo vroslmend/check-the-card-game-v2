@@ -5,20 +5,21 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import {
   Check,
-  Clock,
   Crown,
   LogOut,
   RefreshCw,
   UserMinus,
   WifiOff,
 } from "lucide-react";
-import { type Player, PlayerActionType } from "shared-types";
+import { type Player, PlayerActionType, Suit } from "shared-types";
 import {
   useUIActorRef,
   useUISelector,
   type UIMachineSnapshot,
 } from "@/context/GameUIContext";
 import { CardBack } from "@/components/cards/CardBack";
+import { NameCard } from "@/components/cards/CardArt";
+import { TableLight } from "./TableLight";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LearnCheckSheet } from "./LearnCheckSheet";
@@ -76,6 +77,9 @@ const selectLobbyProps = (state: UIMachineSnapshot) => {
   };
 };
 
+const SEAT_SUITS = [Suit.Spades, Suit.Hearts, Suit.Clubs, Suit.Diamonds];
+const SEAT_ANGLES = [-1.6, 1.1, -0.7, 1.7, -1.2, 0.8];
+
 /** A player as a card: facedown accent back until they declare ready, then
  *  the seat flips to its face — initial as the rank, name where the suit
  *  sits. The same 2D scaleX flip and midpoint crossfade as PlayingCard. */
@@ -84,14 +88,15 @@ const SeatCard = ({
   isYou,
   isHost,
   reduced,
+  seat,
 }: {
   player: Player;
   isYou: boolean;
   isHost: boolean;
   reduced: boolean;
+  seat: number;
 }) => {
   const showFace = player.isReady;
-  const initial = (player.name?.trim()[0] ?? "?").toUpperCase();
 
   return (
     <div
@@ -100,6 +105,7 @@ const SeatCard = ({
         isYou && "ring-[1.5px] ring-accent ring-offset-2 ring-offset-ground",
         !player.isConnected && "opacity-60",
       )}
+      style={{ rotate: `${SEAT_ANGLES[seat % SEAT_ANGLES.length]}deg` }}
     >
       <motion.div
         className="relative h-full w-full"
@@ -110,16 +116,14 @@ const SeatCard = ({
         }
       >
         <motion.div
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-playing border border-hairline bg-surface px-1"
+          className="absolute inset-0"
           animate={{ opacity: showFace ? 1 : 0 }}
           transition={reduced ? { duration: 0 } : { duration: 0.1, delay: 0.2 }}
         >
-          <span className="text-3xl font-extrabold leading-none text-ink sm:text-4xl">
-            {initial}
-          </span>
-          <span className="max-w-full truncate px-1 text-xs font-semibold text-ink-muted">
-            {player.name}
-          </span>
+          <NameCard
+            name={player.name ?? ""}
+            suit={SEAT_SUITS[seat % SEAT_SUITS.length]!}
+          />
         </motion.div>
         <motion.div
           className="absolute inset-0"
@@ -143,22 +147,20 @@ const SeatCard = ({
   );
 };
 
-const SeatStatusChip = ({ player }: { player: Player }) => {
-  const status = !player.isConnected
-    ? { Icon: WifiOff, text: "Away", muted: true }
-    : player.isReady
-      ? { Icon: Check, text: "Ready", muted: false }
-      : { Icon: Clock, text: "Waiting", muted: true };
-  const { Icon, text, muted } = status;
+/** Whose card it is. Turned over it could be anybody's. */
+const SeatName = ({ player }: { player: Player }) => {
+  const Icon = !player.isConnected ? WifiOff : player.isReady ? Check : null;
   return (
     <span
       className={cn(
-        "flex items-center gap-1 rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] font-semibold",
-        muted ? "text-ink-muted" : "text-ink",
+        "flex h-[22px] max-w-[calc(100%+0.75rem)] items-center gap-1 text-sm font-extrabold",
+        player.isReady && player.isConnected ? "text-ink" : "text-ink-muted",
       )}
     >
-      <Icon className="h-3 w-3" />
-      {text}
+      <span className="truncate">{player.name}</span>
+      {Icon && (
+        <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} />
+      )}
     </span>
   );
 };
@@ -337,13 +339,14 @@ export const GameLobby = () => {
   // more than the width given up.
   const seatWidth =
     maxPlayers >= 6
-      ? "w-16 sm:w-20"
+      ? "w-16 sm:w-20 roomy:w-28"
       : maxPlayers >= 4
-        ? "w-20 sm:w-24"
-        : "w-24 sm:w-28";
+        ? "w-20 sm:w-24 roomy:w-32"
+        : "w-24 sm:w-28 roomy:w-36";
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-ground font-game">
+    <div className="relative isolate flex h-full w-full flex-col overflow-hidden bg-ground font-game [container-type:size]">
+      <TableLight seats={[]} />
       <div className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6">
         <Link
           href="/"
@@ -377,14 +380,12 @@ export const GameLobby = () => {
       {/* Centred with auto margins rather than justify-center. Both centre
           when there is room, but justify-center puts the overflow past the top
           edge, where scrolling cannot reach it. */}
-      <main className="mx-auto my-auto flex w-full max-w-3xl flex-col items-center px-4 pb-14 text-center short:pb-4 tiny:pb-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
-          Private table
-        </p>
+      <main className="mx-auto my-auto flex w-full max-w-4xl flex-col items-center px-4 pb-14 text-center short:pb-4 tiny:pb-2">
+        <p className="text-sm font-bold text-ink-muted">Private table</p>
 
         <button
           onClick={copyInvite}
-          className="mt-3 rounded-card px-4 py-1 text-6xl font-extrabold tracking-[0.25em] text-ink tabular-nums transition-colors hover:text-ink/80 short:mt-1 short:text-4xl tiny:text-3xl sm:text-7xl"
+          className="mt-3 rounded-card px-4 py-1 text-6xl font-extrabold tracking-[0.25em] text-ink tabular-nums transition-colors hover:text-ink/80 short:mt-1 short:text-4xl tiny:text-3xl sm:text-7xl roomy:text-7xl"
           aria-label="Copy invite link"
         >
           {gameId}
@@ -395,8 +396,8 @@ export const GameLobby = () => {
             : "Tap the code to copy an invite link"}
         </p>
 
-        <div className="mt-10 flex flex-wrap items-start justify-center gap-4 short:mt-4 tiny:mt-2 sm:gap-6">
-          {players.map((p) => (
+        <div className="mt-10 flex flex-wrap items-start justify-center gap-4 short:mt-4 tiny:mt-2 sm:gap-6 roomy:mt-10">
+          {players.map((p, seat) => (
             <div
               key={p.id}
               className={cn("flex flex-col items-center gap-2", seatWidth)}
@@ -418,9 +419,10 @@ export const GameLobby = () => {
                   isYou={p.id === localPlayer?.id}
                   isHost={p.id === gameMasterId}
                   reduced={reduced}
+                  seat={seat}
                 />
               </button>
-              <SeatStatusChip player={p} />
+              <SeatName player={p} />
               {isGameMaster && p.id !== localPlayer?.id && !p.isConnected && (
                 <HoldToRemove playerId={p.id} />
               )}
@@ -431,17 +433,15 @@ export const GameLobby = () => {
               key={`empty-${i}`}
               className={cn("flex flex-col items-center gap-2", seatWidth)}
             >
-              <div className="flex aspect-[5/7] w-full items-center justify-center rounded-playing border border-hairline">
-                <span className="text-xs font-semibold text-ink-muted">
-                  Open
-                </span>
+              <div className="flex aspect-[5/7] w-full items-center justify-center table-slot rounded-playing">
+                <span className="text-sm font-bold text-ink-muted">Open</span>
               </div>
               <span className="h-[22px]" aria-hidden />
             </div>
           ))}
         </div>
 
-        <p className="mt-8 text-sm font-semibold text-ink-muted short:mt-3 tiny:mt-1">
+        <p className="mt-8 text-sm font-semibold text-ink-muted short:mt-3 tiny:mt-1 roomy:mt-9">
           {players.length} of {maxPlayers} seats filled
         </p>
         <p className="mt-1 h-5 text-sm text-ink-muted">{statusLine}</p>
@@ -449,9 +449,9 @@ export const GameLobby = () => {
         <button
           onClick={action.onClick}
           className={cn(
-            "mt-6 flex h-14 min-w-[12rem] items-center justify-center rounded-full px-8 text-base font-bold transition-colors short:mt-3 short:h-11 sm:min-w-[16rem]",
+            "mt-6 flex h-14 min-w-[12rem] items-center justify-center rounded-full px-8 text-base font-extrabold short:mt-3 short:h-11 sm:min-w-[16rem] roomy:mt-7 roomy:h-14",
             action.accent
-              ? "bg-accent text-accent-ink hover:bg-accent/90"
+              ? "action-key text-accent-ink"
               : "border border-hairline bg-surface-2 text-ink-muted hover:text-ink",
           )}
         >

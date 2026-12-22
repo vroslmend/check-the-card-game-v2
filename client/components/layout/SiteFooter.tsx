@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useReducedMotion } from "motion/react";
+import { Suit } from "shared-types";
 import { CardBack } from "@/components/cards/CardBack";
+import { SuitMark, isRedSuit } from "@/components/cards/CardArt";
 import { Signature } from "@/components/ui/Signature";
 import {
   ammarSignature,
@@ -16,8 +18,7 @@ import styles from "./SiteFooter.module.css";
 
 interface Maker {
   name: string;
-  suit: string;
-  isRed?: boolean;
+  suit: Suit;
   signature: SignatureArt;
   /** Share of the card's width, so the three read at one size. */
   signatureWidth: string;
@@ -26,20 +27,19 @@ interface Maker {
 const MAKERS: readonly Maker[] = [
   {
     name: "Ammar",
-    suit: "♥",
-    isRed: true,
+    suit: Suit.Hearts,
     signature: ammarSignature,
     signatureWidth: "85%",
   },
   {
     name: "Farhan",
-    suit: "♣",
+    suit: Suit.Clubs,
     signature: farhanSignature,
     signatureWidth: "72%",
   },
   {
     name: "Jawad",
-    suit: "♠",
+    suit: Suit.Spades,
     signature: jawadSignature,
     signatureWidth: "84%",
   },
@@ -57,12 +57,12 @@ function CardIndex({ maker, className }: { maker: Maker; className?: string }) {
     <span
       className={cn(
         styles.index,
-        maker.isRed ? "text-accent" : "text-ink",
+        isRedSuit(maker.suit) && "text-[hsl(var(--paper-red))]",
         className,
       )}
     >
-      <span className="block font-extrabold">{maker.name[0]}</span>
-      <span className={styles.suit}>{maker.suit}</span>
+      <span className="block font-black">{maker.name[0]}</span>
+      <SuitMark suit={maker.suit} className={styles.suit} />
     </span>
   );
 }
@@ -109,7 +109,7 @@ function SignedCard({
         <div
           className={cn(
             styles.side,
-            "border border-hairline bg-surface text-ink",
+            "card-stock-front text-[hsl(var(--paper-ink))]",
             isDealing && styles.face,
           )}
         >

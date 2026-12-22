@@ -198,7 +198,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
   };
 
   return (
-    <div className="grid h-full w-full grid-cols-[1fr_auto_1fr] items-center gap-4">
+    <div className="grid h-full w-full grid-cols-[1fr_auto_1fr] items-center gap-[clamp(0.75rem,3cqw,2.75rem)]">
       <div className="flex justify-end w-full justify-self-end">
         <div className="relative z-0">
           <VisualCardStack
@@ -208,7 +208,6 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
             faceDown
             canInteract={canDrawFromDeck}
             onClick={handleDeckClick}
-            className="w-[var(--own)]"
           />
           {/* Reshuffle: two ghost backs fan out behind the pile and collapse
               back in — the deck visibly re-forms. No layout projection. */}
@@ -239,7 +238,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
 
       {/* The drawn-card slot keeps its full size even while empty so the deck
           and discard piles don't shift sideways on every draw/discard. */}
-      <div className="relative w-[var(--own)] aspect-[5/7]">
+      <div className="relative aspect-[5/7] w-[var(--held)] [--w:var(--held)]">
         {drawnCard && (
           <TableCard
             key={drawnCard.id}
@@ -261,7 +260,6 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
             isMatchTarget={matchWindowOpen}
             canInteract={canDrawFromDiscard || canDiscardDrawnCard}
             onClick={handleDiscardClick}
-            className="w-[var(--own)]"
           />
           {/* A match lands with one quiet accent beat at the point of impact
               (the PENALTY. stamp owns the failure case). */}
