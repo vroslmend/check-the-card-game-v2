@@ -190,7 +190,7 @@ const ActionBarComponent: React.FC = () => {
       <p
         aria-live="polite"
         className={cn(
-          "flex h-5 max-sm:h-10 max-w-[min(92vw,34rem)] sideways:h-10 sideways:max-w-72 sideways:pl-3 sideways:text-left sideways:text-pretty items-start justify-center text-center text-sm font-semibold leading-5 text-ink-muted transition-opacity duration-200 text-balance tiny:h-5!",
+          "flex h-5 max-sm:h-10 max-w-[min(92vw,34rem)] sideways:h-10 sideways:max-w-72 sideways:pl-3 sideways:text-left sideways:text-pretty items-start justify-center text-center text-sm font-semibold leading-5 text-ink-muted transition-opacity duration-200 text-balance tiny:h-5! sideways:h-10!",
           !note && "opacity-0",
         )}
       >
