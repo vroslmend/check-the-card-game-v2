@@ -30,7 +30,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           // The table's own voice: surface pill, hairline border, game type.
           // The one hue is the accent on the error glyph; text stays ink.
           toast: cn(
-            "group rounded-2xl border border-hairline bg-surface shadow-lg",
+            "group bubble rounded-2xl",
             "px-4 py-3 font-game text-sm font-semibold text-ink",
           ),
           title: "text-ink font-semibold",

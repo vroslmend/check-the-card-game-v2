@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PublicCard } from "shared-types";
-import { PlayingCard } from "./PlayingCard";
+import { CardFace } from "./CardArt";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "motion/react";
 import { TableCard } from "./TableCard";
@@ -21,8 +21,10 @@ interface VisualCardStackProps {
   isSealed?: boolean;
   /** A matching window is open on this pile's top card. */
   isMatchTarget?: boolean;
-  className?: string;
 }
+
+/** How far each card under the deck shows, as a share of a card's height. */
+const LAYER = 2.4;
 
 export const VisualCardStack = ({
   title,
@@ -34,9 +36,9 @@ export const VisualCardStack = ({
   onClick,
   isSealed = false,
   isMatchTarget = false,
-  className,
 }: VisualCardStackProps) => {
   const hasCards = count > 0;
+  const layers = faceDown ? Math.min(3, Math.ceil((count - 1) / 14)) : 0;
 
   // The seal and match chips come from the same broadcast that sends the card
   // on its way, so they wait for it to land.
@@ -54,28 +56,29 @@ export const VisualCardStack = ({
         aria-label={`${title}${count ? ` (${count})` : ""}`}
         onClick={onClick}
         className={cn(
-          "relative w-[var(--own)] aspect-[5/7] rounded-playing",
-          canInteract
-            ? "cursor-pointer transition-[filter] hover:brightness-110"
-            : "cursor-default",
-          className,
+          "table-slot relative aspect-[5/7] w-[var(--pile)] rounded-playing [--w:var(--pile)]",
+          canInteract ? "cursor-pointer" : "cursor-default",
         )}
       >
-        <div
-          aria-hidden
-          className="absolute inset-0 rounded-playing border border-hairline"
-        />
-        {/* A still card under the top one keeps the pile whole while the top
-            card flies away or a new one is on its way in. */}
-        {count > 1 && (
-          <div className="absolute inset-0" aria-hidden>
-            {!faceDown && secondCard && "rank" in secondCard ? (
-              <PlayingCard card={secondCard} className="h-full w-full" />
-            ) : (
-              <PlayingCard faceDown className="h-full w-full" />
+        {/* The cards under the top one. A deck gets thinner as it runs out, and
+            a discard pile stays whole while its top card is on the move. */}
+        {faceDown
+          ? Array.from({ length: layers }, (_, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="card-under absolute inset-0"
+                style={{ translate: `0 ${(layers - i) * LAYER}%` }}
+              >
+                <div className="card-stock card-stock-back h-full w-full rounded-playing" />
+              </div>
+            ))
+          : secondCard &&
+            "rank" in secondCard && (
+              <div aria-hidden className="card-under absolute inset-0">
+                <CardFace card={secondCard} />
+              </div>
             )}
-          </div>
-        )}
         {hasCards && topCard && (
           <TableCard
             key={topCard.id}
@@ -83,17 +86,14 @@ export const VisualCardStack = ({
             place={faceDown ? "deck" : "discard"}
             card={!faceDown && "rank" in topCard ? topCard : undefined}
             backCount={faceDown ? count : undefined}
+            data-interactive={canInteract}
           />
         )}
-        {/* Highlight as an inset accent border drawn OVER the stacked cards
-            rather than an outer ring: an outer ring left the card's own
-            hairline border visible as a gray seam between the ring and the
-            white face in light mode. Coplanar with (and above) that border,
-            this hugs the face cleanly and renders crisp at the corners. */}
         {canInteract && (
-          <div
+          <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-playing border-2 border-accent"
+            className="pile-open"
+            style={{ bottom: `calc(${-layers * LAYER}% - 5px)` }}
           />
         )}
         {/* Chips wait for the card to land (topInFlight). Sealed = "can't be
@@ -106,7 +106,7 @@ export const VisualCardStack = ({
             <motion.span
               key="seal"
               aria-label="Sealed: can't be drawn this turn"
-              className="absolute -top-2 -right-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
+              className="absolute -right-2 -top-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.6 }}
@@ -119,7 +119,7 @@ export const VisualCardStack = ({
             <motion.span
               key="match"
               aria-label="Matching window open"
-              className="absolute -top-2 -left-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
+              className="absolute -right-2 -top-2 z-20 rounded-full border border-hairline bg-surface p-1 text-ink shadow-sm"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.6 }}

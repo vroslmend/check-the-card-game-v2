@@ -117,7 +117,7 @@ const SeatName = ({
   return (
     // The name alone is what is centred over the hand. The dot and the icon
     // hang off its two ends, so neither can push it or the cards sideways.
-    <div className="relative flex h-5 max-w-[calc(var(--seat)-3rem)] items-center font-game text-sm font-bold">
+    <div className="relative flex h-5 max-w-[calc(var(--seat)-3rem)] items-center font-game text-[0.9375rem] font-extrabold tiny:text-sm">
       <span
         aria-hidden
         className={cn(
@@ -225,7 +225,8 @@ export const PlayerHandStrip: React.FC<PlayerHandStripProps> = ({
     <motion.div
       transition={{ duration: 0.35, ease: "easeInOut" }}
       animate={dqBeat ? { y: [0, 3, 0] } : { y: 0 }}
-      className="flex flex-col items-center gap-1.5 tiny:gap-1"
+      data-seat={player.id}
+      className="flex flex-col items-center gap-2 tiny:gap-1"
     >
       <SeatName
         player={player}

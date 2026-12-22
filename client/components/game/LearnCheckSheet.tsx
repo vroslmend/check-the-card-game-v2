@@ -95,7 +95,7 @@ export function LearnCheckSheet({
             role="dialog"
             aria-modal="true"
             aria-label="How to play Check"
-            className="relative flex w-full max-w-lg flex-col rounded-2xl border border-hairline bg-surface p-6"
+            className="relative flex w-full max-w-lg bubble flex-col rounded-[1.75rem] p-6"
             initial={{ opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
@@ -172,7 +172,7 @@ export function LearnCheckSheet({
                 <button
                   onClick={() => flip(-1)}
                   disabled={page === 0}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
+                  className="soft-key flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-40"
                   aria-label="Previous"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -180,7 +180,7 @@ export function LearnCheckSheet({
                 {page < PAGES.length - 1 ? (
                   <button
                     onClick={() => flip(1)}
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-bold text-accent-ink hover:bg-accent/90"
+                    className="flex h-9 items-center gap-1.5 rounded-full action-key px-4 text-sm font-bold text-accent-ink"
                   >
                     Next
                     <ArrowRight className="h-4 w-4" />
@@ -188,7 +188,7 @@ export function LearnCheckSheet({
                 ) : (
                   <button
                     onClick={onClose}
-                    className="flex h-9 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink hover:bg-accent/90"
+                    className="flex h-9 items-center rounded-full action-key px-4 text-sm font-bold text-accent-ink"
                   >
                     Got it
                   </button>

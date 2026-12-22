@@ -4,12 +4,14 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { BUBBLE_ICON } from "@/components/ui/Bubble";
+import { cn } from "@/lib/utils";
 import { play } from "@/lib/sounds";
 
-/** Quiet icon chip in the header idiom: hairline surface button, the glyph
- *  rolls over on switch. Uses resolvedTheme so a system preference reads
- *  correctly; renders a blank glyph slot until mounted (no hydration flash). */
-export function ThemeToggle() {
+/** The glyph rolls over on switch. Uses resolvedTheme so a system preference
+ *  reads correctly; renders a blank glyph slot until mounted (no hydration
+ *  flash). */
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -25,7 +27,7 @@ export function ThemeToggle() {
         play("click");
         setTheme(isDark ? "light" : "dark");
       }}
-      className="flex h-9 w-9 min-w-[36px] items-center justify-center rounded-full border border-hairline bg-surface text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+      className={cn(BUBBLE_ICON, className)}
       aria-label={
         mounted
           ? isDark

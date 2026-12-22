@@ -5,7 +5,7 @@ import { SITE_DESCRIPTION } from "@/lib/site";
 // reasoning and same values as opengraph-image.tsx: dark is the app's default
 // theme (providers.tsx sets defaultTheme="dark"), so the splash and the window
 // chrome match what a visitor actually sees rather than the light palette.
-const GROUND = "#121212"; // --ground 0 0% 7%
+const GROUND = "#0c0c0e"; // --ground 240 6% 5%
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

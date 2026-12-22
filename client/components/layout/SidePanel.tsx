@@ -81,13 +81,19 @@ const TabChip = ({
   <button
     onClick={onClick}
     className={cn(
-      "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors",
-      active
-        ? "border border-hairline bg-surface text-ink"
-        : "border border-transparent text-ink-muted hover:text-ink",
+      "relative flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold transition-colors *:relative",
+      active ? "text-ink" : "text-ink-muted hover:text-ink",
     )}
   >
-    {children}
+    {active && (
+      <motion.span
+        aria-hidden
+        layoutId="panel-tab"
+        className="absolute! inset-0 rounded-full bg-ink/10"
+        transition={{ type: "spring", visualDuration: 0.28, bounce: 0.2 }}
+      />
+    )}
+    <span className="flex items-center gap-1.5">{children}</span>
     {badge ? (
       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-ink">
         {badge > 9 ? "9+" : badge}
@@ -197,13 +203,13 @@ export const SidePanel = () => {
     <AnimatePresence>
       {isOpen && (
         <motion.aside
-          initial={{ x: "100%" }}
+          initial={{ x: "105%" }}
           animate={{ x: 0 }}
-          exit={{ x: "100%" }}
-          transition={{ type: "spring", stiffness: 380, damping: 40 }}
-          className="absolute bottom-0 right-0 top-14 z-[60] flex w-full max-w-sm flex-col border-l border-hairline bg-surface-2 font-game"
+          exit={{ x: "105%" }}
+          transition={{ type: "spring", visualDuration: 0.34, bounce: 0.12 }}
+          className="bubble absolute bottom-2 right-2 top-[calc(var(--bar)+0.25rem)] z-[60] flex w-[calc(100%-1rem)] max-w-sm flex-col overflow-hidden rounded-[1.75rem] font-game"
         >
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-hairline px-3">
+          <div className="flex h-14 shrink-0 items-center justify-between px-2.5">
             <div className="flex items-center gap-1">
               <TabChip
                 active={tab === "activity"}
@@ -230,7 +236,7 @@ export const SidePanel = () => {
             </div>
             <button
               onClick={() => send({ type: "TOGGLE_SIDE_PANEL" })}
-              className="rounded-full p-2 text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              className="press rounded-full p-2.5 text-ink-muted hover:bg-ink/10 hover:text-ink"
               aria-label="Close side panel"
             >
               <X className="h-4 w-4" />
@@ -341,7 +347,7 @@ export const SidePanel = () => {
                             "max-w-[85%] rounded-2xl px-3 py-1.5",
                             isMine
                               ? "bg-ink text-ground"
-                              : "border border-hairline bg-surface text-ink",
+                              : "bg-ink/10 text-ink",
                           )}
                         >
                           <p className="break-words text-sm">{msg.message}</p>
@@ -362,7 +368,7 @@ export const SidePanel = () => {
               </div>
               <form
                 onSubmit={submitChat}
-                className="flex shrink-0 items-center gap-2 border-t border-hairline p-3"
+                className="flex shrink-0 items-center gap-1.5 p-2"
               >
                 <input
                   ref={inputRef}
@@ -370,12 +376,12 @@ export const SidePanel = () => {
                   onChange={(e) => setDraft(e.target.value)}
                   maxLength={MAX_CHAT_MESSAGE_LENGTH}
                   placeholder="Send a message..."
-                  className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-surface px-4 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-accent"
+                  className="field h-10 min-w-0 flex-1 rounded-full px-4 text-sm text-ink outline-none placeholder:text-ink-muted"
                 />
                 <button
                   type="submit"
                   disabled={!draft.trim()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-ground transition-opacity disabled:opacity-40"
+                  className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-ground disabled:opacity-40"
                   aria-label="Send message"
                 >
                   <Send className="h-4 w-4" />

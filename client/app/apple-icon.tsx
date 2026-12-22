@@ -7,7 +7,7 @@ import { ImageResponse } from "next/og";
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 
-const GROUND = "#121212"; // --ground   0 0% 7%
+const GROUND = "#0c0c0e"; // --ground   240 6% 5%
 const ACCENT = "#BA3F3B"; // --accent   2 52% 48%
 const ACCENT_INK = "#FFF6F0"; // --accent-ink 23 100% 97%
 

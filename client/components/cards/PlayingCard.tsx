@@ -1,51 +1,23 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import type { Card } from "shared-types";
-import { CardRank } from "shared-types";
 import { CardBack } from "@/components/cards/CardBack";
+import { CardFace } from "@/components/cards/CardArt";
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
-
-const PlayingCardRenderer = ({ card }: { card: Card }) => {
-  const suitSymbols: Record<string, string> = {
-    H: "♥",
-    D: "♦",
-    C: "♣",
-    S: "♠",
-  };
-  const isRed = card.suit === "H" || card.suit === "D";
-  const symbol = suitSymbols[card.suit] || "?";
-  const rankLabel = card.rank === CardRank.Ten ? "10" : card.rank;
-
-  // Reference layout: the card IS typography — a big rank centered over its
-  // suit glyph, no mirrored corners. Red suits carry the accent, black = ink.
-  return (
-    <div
-      className={cn(
-        "relative h-full w-full overflow-hidden rounded-playing border bg-surface border-hairline",
-        "flex flex-col items-center justify-center font-game @container/card",
-        isRed ? "text-[hsl(var(--face-red))]" : "text-ink",
-      )}
-    >
-      <span className="card-rank-text font-extrabold leading-none">
-        {rankLabel}
-      </span>
-      <span className="card-suit-glyph leading-none">{symbol}</span>
-    </div>
-  );
-};
 
 interface PlayingCardProps {
   card?: Card;
   onClick?: () => void;
   faceDown?: boolean;
   className?: string;
-  /** Count rendered on the card back (deck stock pile). */
-  backCount?: number;
   /** How the card lay in the slot it is coming from, when that was the other
    *  way up. It turns over from there as it mounts. */
   turnFrom?: { up: boolean; card?: Card } | null;
+  /** On the table a card can be picked up, and its shadow turns with it. */
+  onTable?: boolean;
+  /** Shown on the back in place of the mark (the deck). */
+  backCount?: number;
 }
 
 export function PlayingCard({
@@ -53,8 +25,9 @@ export function PlayingCard({
   onClick,
   faceDown,
   className,
-  backCount,
   turnFrom = null,
+  onTable = false,
+  backCount,
 }: PlayingCardProps) {
   const showFront = !faceDown;
 
@@ -78,6 +51,12 @@ export function PlayingCard({
   }, []);
   const wait = arriving.current ? (showFront ? 0.08 : 0.24) : 0;
 
+  // A card that has only been put down must not lean as if it were turning.
+  const mountedUp = useRef(showFront);
+  const hasTurned = useRef(!!turnFrom);
+  if (mountedUp.current !== showFront) hasTurned.current = true;
+  const lean = (degrees: number) => (hasTurned.current ? [0, degrees, 0] : 0);
+
   // 2D flip: the container sweeps scaleX 1 → -1 (through 0 at the midpoint,
   // which reads exactly like a Y-rotation edge-on) while the faces
   // opacity-swap at that midpoint — the visible face never depends on 3D
@@ -91,28 +70,32 @@ export function PlayingCard({
       <motion.div
         className="relative w-full h-full"
         initial={turnFrom ? (turnFrom.up ? "front" : "back") : false}
-        variants={{ front: { scaleX: 1 }, back: { scaleX: -1 } }}
+        variants={{
+          // The skew is what a turning card does in perspective, for free.
+          front: { scaleX: 1, skewY: lean(-7) },
+          back: { scaleX: -1, skewY: lean(7) },
+        }}
         animate={showFront ? "front" : "back"}
         transition={{ duration: 0.5, ease: "easeInOut", delay: wait }}
       >
+        {onTable && <span data-shadow aria-hidden className="card-shadow" />}
         <motion.div
           className="absolute w-full h-full"
+          // The front lies under the back and only the back fades, so the card
+          // is never see-through halfway round. The front is there before the
+          // back starts to go, and leaves once it is covered.
           variants={{ front: { opacity: 1 }, back: { opacity: 0 } }}
-          // Short crossfade centered on the flip midpoint (0.25s of 0.5s):
-          // a duration-0 swap could land on a frame with BOTH faces
-          // transparent when style flushes skew or frames drop (Gecko), which
-          // read as the card blinking out. The fade window stays inside the
-          // near-edge-on part of the sweep, so no double image is visible.
-          transition={{ duration: 0.1, delay: wait + 0.2 }}
+          transition={{ duration: 0, delay: wait + (showFront ? 0.17 : 0.32) }}
         >
-          {faceCard && <PlayingCardRenderer card={faceCard} />}
+          {faceCard && <CardFace card={faceCard} />}
         </motion.div>
 
         <motion.div
           className="absolute w-full h-full"
           style={{ scaleX: -1 }}
           variants={{ front: { opacity: 0 }, back: { opacity: 1 } }}
-          transition={{ duration: 0.1, delay: wait + 0.2 }}
+          // Edge-on, or both sides show at once.
+          transition={{ duration: 0.04, delay: wait + 0.23 }}
         >
           <CardBack count={backCount} />
         </motion.div>

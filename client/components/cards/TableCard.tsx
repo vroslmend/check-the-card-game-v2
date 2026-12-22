@@ -37,10 +37,8 @@ export function TableCard({
   ...rest
 }: TableCardProps) {
   const up = !!card;
-  const [turnFrom] = useState(() => {
-    const last = lastSide.get(id);
-    return last && last.up !== up ? last : null;
-  });
+  const [last] = useState(() => lastSide.get(id));
+  const turnFrom = last && last.up !== up ? last : null;
   useEffect(() => {
     if (lastSide.size > 200) lastSide.clear();
     lastSide.set(id, { up, card });
@@ -53,17 +51,17 @@ export function TableCard({
       data-place={place}
       className={cn("group absolute inset-0 rounded-playing", className)}
     >
-      <span data-shadow aria-hidden className="card-shadow" />
-      <PlayingCard
-        card={card}
-        faceDown={!up}
-        backCount={backCount}
-        turnFrom={turnFrom}
-        // A card you can pick up rises to meet the pointer and dips when
-        // pressed. On the inner element, so a flight can own the outer one.
-        className="h-full w-full transition-transform duration-150 ease-out group-data-[interactive=true]:group-hover:-translate-y-1 group-data-[interactive=true]:group-active:translate-y-0 group-data-[interactive=true]:group-active:scale-[0.97]"
-      />
-      {children}
+      <div className="table-card h-full w-full rounded-playing">
+        <PlayingCard
+          card={card}
+          faceDown={!up}
+          backCount={backCount}
+          turnFrom={turnFrom}
+          onTable
+          className="h-full w-full"
+        />
+        {children}
+      </div>
     </div>
   );
 }

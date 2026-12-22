@@ -28,6 +28,8 @@
 /* A phone on its side. The action bar stands beside your hand instead of under
    it, and its row goes to the cards. */
 @custom-variant sideways (@media (max-height: 560px) and (min-width: 640px));
+/* A laptop or a tablet held upright: room to show things larger. */
+@custom-variant roomy (@media (min-height: 820px) and (min-width: 640px));
 
 /* ============================================================================
    Design tokens — "The Clean One, multiplayer" (Round 4 visual identity)
@@ -65,13 +67,36 @@
   --ink: 30 12% 15%;
   --ink-muted: 34 8% 39%;
   --hairline: 36 15% 78%;
-  --accent: 4 60% 51%;
+  --accent: 3 59% 52%;
   --accent-ink: 30 100% 98%;
 
   /* Elevation — tokened so shadows adapt per theme (a fixed black shadow was
      invisible on dark yet harsh on light). */
   --card-lift-shadow: 0 10px 24px -6px hsl(30 25% 22% / 0.2);
-  --face-red: 4 62% 47%;
+
+  /* The deck. One red does everything: the backs, the red suits and the button
+     you are meant to press. All else is grey. */
+  --paper: 0 0% 100%;
+  --paper-edge: 36 16% 78%;
+  --back-edge: 3 49% 43%;
+  --shade: 25 45% 18%;
+  --shade-strength: 0.75;
+
+  /* The lamp over the table, from its middle outwards. */
+  --lamp-1: 36 29% 94%;
+  --lamp-2: 35 22% 90.5%;
+  --lamp-3: 36 18% 87.5%;
+  --table: 37 16% 84.5%;
+  --slot: 30 20% 20% / 0.16;
+  --suit-red: 3 59% 52%;
+  /* The light that catches the top edge of a card. */
+  --glint: 0 0% 100% / 0;
+  --glint-back: 0 0% 100% / 0.16;
+
+  /* What every floating control is made of. */
+  --bubble: 0 0% 100%;
+  --bubble-rim: 30 25% 20% / 0.07;
+  --bubble-glint: 0 0% 100%;
 
   /* shadcn bridge — re-points shadcn's own vars onto the palette so its
      primitives (button, select, dropdown, dialog…) resolve from one source.
@@ -108,23 +133,40 @@
 }
 
 .dark {
-  /* Semantic palette — dark "Slate". Only the eight raw tokens flip; the
-     shadcn vars above reference them via var(), so they follow automatically. */
-  --ground: 0 0% 7%;
-  --surface: 0 0% 14%;
-  --surface-2: 0 0% 11%;
-  --ink: 38 22% 93%;
-  /* Nudged from 53% so muted text clears 4.5:1 on surface (#242424) too. */
-  --ink-muted: 36 5% 57%;
-  --hairline: 0 0% 23%;
-  --accent: 2 52% 48%;
+  /* Near black and barely cool, so the red is the only colour on the table. Only
+     the raw tokens flip; the shadcn vars above reference them via var(), so they
+     follow. ink-muted clears 4.5:1 on the bubble. */
+  --ground: 240 6% 5%;
+  --surface: 240 4% 12%;
+  --surface-2: 240 4% 9.5%;
+  --ink: 30 14% 95%;
+  --ink-muted: 240 4% 62%;
+  --hairline: 240 4% 20%;
+  --accent: 3 59% 52%;
   --accent-ink: 23 100% 97%;
 
-  /* A black shadow reads as nothing on the near-black ground; deepen it so a
-     lifted card still separates from the table in dark. */
   --card-lift-shadow: 0 14px 30px -6px hsl(0 0% 0% / 0.6);
-  /* The accent is a fill. As thin strokes on a dark card it falls under 3:1. */
-  --face-red: 4 78% 64%;
+
+  /* A black shadow hardly shows on this table, so what lifts a card off it is a
+     lighter face and a lit top edge. */
+  --paper: 240 4% 22.5%;
+  --paper-edge: 240 5% 12%;
+  --back-edge: 3 55% 33%;
+  --shade: 240 20% 1%;
+  --shade-strength: 1.3;
+  --glint: 0 0% 100% / 0.09;
+  --glint-back: 0 0% 100% / 0.2;
+
+  --lamp-1: 240 4% 13.5%;
+  --lamp-2: 240 4% 9.8%;
+  --lamp-3: 240 5% 6.8%;
+  --table: 240 6% 4.5%;
+  --slot: 0 0% 100% / 0.13;
+  --suit-red: 3 88% 67%;
+
+  --bubble: 240 4% 18.5%;
+  --bubble-rim: 240 10% 1% / 0.5;
+  --bubble-glint: 0 0% 100% / 0.13;
 
   /* Custom cursor variables (landing) */
   --cursor-bg: hsl(60 9% 98% / 0.1);
@@ -175,7 +217,7 @@
   --radius-card: 0.625rem;
   /* Playing cards round in proportion, so a small one is the same shape as a
      large one. Both corners of a 5:7 card come out circular. */
-  --radius-playing: 12% / 8.57%;
+  --radius-playing: 14.5% / 10.36%;
   --radius-pill: 9999px;
 }
 
@@ -269,24 +311,319 @@ html {
 /* The shadow under a card that is off the table. Always painted and only its
    opacity moves, which costs nothing per frame; animating box-shadow repaints
    the card on every one. */
-.card-shadow {
+/* A card is one flat colour with a thin edge under it. The shadow is measured
+   against the card's own width, so it holds at every size. */
+.card-stock {
+  container-type: inline-size;
+}
+.card-stock::before {
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: var(--card-lift-shadow);
+  box-shadow:
+    inset 0 1px 0 hsl(var(--lit)),
+    0 1.4cqw 0 hsl(var(--edge)),
+    0 5cqw 10cqw hsl(var(--shade) / calc(0.4 * var(--shade-strength)));
+}
+.card-stock-front {
+  --edge: var(--paper-edge);
+  --lit: var(--glint);
+  background: hsl(var(--paper));
+  color: hsl(var(--ink));
+}
+.card-stock-back {
+  --edge: var(--back-edge);
+  --lit: var(--glint-back);
+  background: hsl(var(--accent));
+}
+/* The pile casts one shadow, not one for each card in it. */
+.card-under .card-stock::before {
+  box-shadow: 0 1.4cqw 0 hsl(var(--edge));
+}
+
+/* Faded in while a card is in the air. */
+.card-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-playing);
+  box-shadow: 0 calc(var(--w, 6rem) * 0.26) calc(var(--w, 6rem) * 0.36)
+    hsl(var(--shade) / calc(0.6 * var(--shade-strength)));
   opacity: 0;
   pointer-events: none;
+}
+[data-place="held"] .card-shadow {
+  opacity: 1;
+}
+
+/* The body of a card on the table, which is what answers the pointer. It never
+   leaves its place in the grid. */
+.table-card {
+  position: relative;
+  transition:
+    filter 0.15s,
+    scale 0.15s ease-out;
+}
+@media (hover: hover) {
+  [data-interactive="true"]:hover .table-card {
+    filter: brightness(1.08);
+  }
+}
+[data-interactive="true"]:active .table-card {
+  scale: 0.97;
+}
+
+/* Where a card goes. */
+.table-slot {
+  box-shadow: inset 0 0 0 1.5px hsl(var(--slot));
+}
+/* Round a pile you may take from right now. */
+.pile-open {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid hsl(var(--accent));
+  border-radius: calc(var(--w) * 0.145 + 5px);
+  pointer-events: none;
+}
+
+/* Every control floats in one of these: the action bar, the header, the menus. */
+.bubble {
+  background: hsl(var(--bubble));
+  box-shadow:
+    inset 0 1px 0 hsl(var(--bubble-glint)),
+    0 0 0 1px hsl(var(--bubble-rim)),
+    0 1px 2px hsl(var(--shade) / calc(0.12 * var(--shade-strength))),
+    0 12px 28px -10px hsl(var(--shade) / calc(0.4 * var(--shade-strength)));
+}
+/* A line has to show on the lighter bubble too. */
+.dark .bubble {
+  --hairline: 240 4% 28%;
+}
+.table-tray {
+  background: hsl(var(--surface));
+  box-shadow:
+    inset 0 1px 0 hsl(var(--bubble-glint)),
+    0 -10px 40px -6px hsl(var(--shade) / calc(0.42 * var(--shade-strength)));
+}
+/* Anything you press gives under the finger and springs back. */
+.press,
+.action-key,
+.soft-key {
+  --spring: linear(
+    0,
+    0.096,
+    0.315,
+    0.569,
+    0.8,
+    0.976,
+    1.087,
+    1.139,
+    1.146,
+    1.124,
+    1.089,
+    1.052,
+    1.02,
+    0.997,
+    0.984,
+    0.979,
+    0.979,
+    0.983,
+    0.989,
+    0.994,
+    0.998,
+    1.001,
+    1.003,
+    1.003,
+    1
+  );
+  transition:
+    scale 0.5s var(--spring),
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    filter 0.15s;
+}
+.press:enabled:active,
+.action-key:enabled:active,
+.soft-key:enabled:active,
+a.press:active {
+  scale: 0.94;
+  transition-duration: 0.09s, 0.15s, 0.15s, 0.15s, 0.15s;
+}
+/* The one thing you are meant to press. */
+.action-key {
+  background: hsl(var(--accent));
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.22),
+    0 1px 2px hsl(var(--shade) / 0.25);
+}
+.action-key:enabled:hover {
+  filter: brightness(1.08);
+}
+/* Everything else you may press, on something that floats already. */
+.soft-key {
+  background: hsl(var(--ink) / 0.07);
+  color: hsl(var(--ink));
+}
+.soft-key:enabled:hover {
+  background: hsl(var(--ink) / 0.13);
+}
+/* Somewhere to type. */
+.field {
+  background: hsl(var(--ink) / 0.06);
+  box-shadow: 0 0 0 0 hsl(var(--accent));
+  transition: box-shadow 0.15s;
+}
+.field:focus {
+  box-shadow: 0 0 0 2px hsl(var(--accent));
+}
+/* --at is how full it is, from 0 to 1. */
+.volume {
+  height: 1.5rem;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  --track: linear-gradient(
+    to right,
+    hsl(var(--ink)) calc(var(--at) * 100%),
+    hsl(var(--ink) / 0.18) 0
+  );
+}
+.volume::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 1rem;
+  background: var(--track);
+}
+.volume::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 1rem;
+  background: var(--track);
+}
+.volume::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.3125rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 0.5px hsl(0 0% 0% / 0.12),
+    0 1px 4px hsl(0 0% 0% / 0.35);
+}
+.volume::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 0.5px hsl(0 0% 0% / 0.12),
+    0 1px 4px hsl(0 0% 0% / 0.35);
+}
+
+/* Holding down Check: red spreads from the button until the whole bubble is
+   full, and everything else on it steps aside. */
+.bubble-flood {
+  position: absolute;
+  left: var(--flood-x);
+  top: var(--flood-y);
+  width: calc(var(--flood-r) * 2);
+  height: calc(var(--flood-r) * 2);
+  margin: calc(var(--flood-r) * -1) 0 0 calc(var(--flood-r) * -1);
+  border-radius: 50%;
+  background: hsl(var(--accent));
+  scale: 0;
+  transition: scale 0.28s ease-out;
+}
+.action-bubble {
+  transition: scale 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.action-bubble[data-holding] {
+  scale: 1.07;
+  transition: scale var(--hold) linear;
+}
+.action-bubble[data-holding] .bubble-flood {
+  scale: 1;
+  transition: scale var(--hold) linear;
+}
+.action-bubble[data-holding] button:not([data-held]) {
+  opacity: 0;
+}
+
+/* How tall the header is. The light over the table reaches up behind it. */
+.has-bar {
+  --bar: 3.5rem;
+}
+@media (max-height: 1000px) {
+  .has-bar {
+    --bar: 3.25rem;
+  }
+}
+@media (max-height: 700px) {
+  .has-bar {
+    --bar: 2.75rem;
+  }
+}
+.table-light {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--bar, 0rem) * -1) 0 0;
+  /* Not overflow: hidden, which would count the lamp as cut-off content. */
+  contain: strict;
+  background: hsl(var(--table));
+}
+.table-light > span {
+  --size: max(110cqw, 130cqh);
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  translate: var(--lamp-x, 50cqw) var(--lamp-y, 50cqh);
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--lamp-1)),
+    hsl(var(--lamp-2)) 34%,
+    hsl(var(--lamp-3)) 66%,
+    transparent
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .table-light[data-gliding] > span {
+    transition: translate 0.9s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+}
+/* The same light behind the hand on the home page. */
+.hand-light {
+  position: absolute;
+  z-index: -1;
+  inset: -75% -60%;
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--lamp-1)),
+    hsl(var(--lamp-1) / 0.35) 50%,
+    transparent
+  );
+}
+/* Grain, so the light falls on something and never bands. */
+.table-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 -.014'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* The table's one set of sizes. Cards take the room the board really has, so a
    crowded phone and an empty desktop both fill, and no size is picked by hand
    per breakpoint. GameBoard sets --rows, --per-row and --smaller. */
 .table-room {
+  /* Keeps the light under the cards and over the page. */
+  isolation: isolate;
   container: table / size;
 }
 .table-sizes {
   /* Names, gaps, the caption and the action bar: everything that is not card. */
-  --furniture: 18.5rem;
+  --furniture: 13.25rem;
   --gap-band: 0.375rem;
   --gap-own: 0.5rem;
   /* Between one hand and the next. Wide enough that two hands never read as
@@ -299,11 +636,13 @@ html {
     1.25rem,
     min(
       (100cqh - var(--furniture) - var(--rows) * 2rem) /
-        (1.4 * (3 + 2 * var(--rows) * var(--smaller))),
-      21cqw
+        (1.4 * (3.12 + 2 * var(--rows) * var(--smaller))),
+      22cqw
     ),
-    7.25rem
+    9rem
   );
+  --pile: calc(var(--own) * 0.9);
+  --held: calc(var(--own) * 1.12);
   --band: min(
     var(--own) * var(--smaller),
     (var(--seat) - var(--gap-band) - var(--apart)) / 2
@@ -311,7 +650,7 @@ html {
 }
 @media (max-height: 820px) {
   .table-sizes {
-    --furniture: 15rem;
+    --furniture: 11.5rem;
   }
 }
 @media (max-height: 700px) {
@@ -335,7 +674,7 @@ html {
 }
 .table-sizes[data-end] {
   --band: min(
-    (var(--free) - 1.25rem - var(--rows) * 2.5rem) / (2.8 * var(--rows)),
+    (var(--free) - 1.5rem - var(--rows) * 2.75rem) / (2.8 * var(--rows)),
     (var(--seat) - var(--gap-band) - var(--apart)) / 2,
     7.25rem
   );
@@ -350,6 +689,7 @@ html {
     var(--most),
     (var(--room) - (var(--columns) - 1) * var(--gap)) / var(--columns)
   );
+  --w: var(--card);
   display: grid;
   grid-template-columns: repeat(var(--columns), var(--card));
   gap: var(--gap);
@@ -358,24 +698,6 @@ html {
   --gap: var(--gap-band);
   --room: calc(var(--seat) - var(--apart));
   --most: var(--band);
-}
-
-/* Card face typography scales with the card via container-query units, with a
-   fixed fallback for browsers that can't resolve cq units (e.g. older
-   Firefox/Zen builds, where the text otherwise renders at size 0). */
-.card-rank-text {
-  font-size: 1.5rem;
-  font-size: clamp(0.9rem, 44cqw, 4rem);
-}
-
-.card-suit-glyph {
-  font-size: 1.2rem;
-  font-size: clamp(0.7rem, 32cqw, 3rem);
-}
-
-.card-back-count {
-  font-size: 1.3rem;
-  font-size: clamp(0.9rem, 34cqw, 3rem);
 }
 
 @media (prefers-reduced-motion: reduce) {
