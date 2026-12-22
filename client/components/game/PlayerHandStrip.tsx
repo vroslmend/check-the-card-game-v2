@@ -110,6 +110,8 @@ const SeatName = ({
   };
 
   const status = getStatus();
+  // A new round names its first player before anybody has looked.
+  const playing = isCurrentTurn && !isPeekStage;
   const lit = isCurrentTurn || isEnd || isPeekStage;
 
   return (
@@ -120,7 +122,7 @@ const SeatName = ({
         aria-hidden
         className={cn(
           "absolute right-full mr-2 h-2 w-2 rounded-full bg-accent transition-transform duration-300",
-          !isCurrentTurn && "scale-0",
+          !playing && "scale-0",
         )}
       />
       <span
@@ -133,7 +135,7 @@ const SeatName = ({
       >
         {player.name}
       </span>
-      {isCurrentTurn && <span className="sr-only">, playing now</span>}
+      {playing && <span className="sr-only">, playing now</span>}
       {status && (
         <status.Icon
           className="absolute left-full ml-1.5 h-3.5 w-3.5 text-ink-muted"

@@ -22,6 +22,9 @@
    a maximised browser at 1080p leaves 910, and the board uses 862 of that. */
 @custom-variant cramped (@media (max-height: 820px));
 
+/* Short with width to spare, so things stand side by side instead of stacked. */
+@custom-variant broad (@media (max-height: 820px) and (min-width: 640px));
+
 /* A phone on its side. The action bar stands beside your hand instead of under
    it, and its row goes to the cards. */
 @custom-variant sideways (@media (max-height: 560px) and (min-width: 640px));
@@ -324,10 +327,15 @@ html {
     --furniture: 5.25rem;
   }
 }
-/* The results take the bottom half, and every hand is in the band. */
+/* Every hand is in the band, in what the results leave free. --results is the
+   ceiling RoundSummary puts on its panel. */
+.table-sizes {
+  --results: max(48vh, 12rem);
+  --free: calc(100cqh - var(--results));
+}
 .table-sizes[data-end] {
   --band: min(
-    (50cqh - var(--rows) * 2.5rem) / (2.8 * var(--rows)),
+    (var(--free) - 1.25rem - var(--rows) * 2.5rem) / (2.8 * var(--rows)),
     (var(--seat) - var(--gap-band) - var(--apart)) / 2,
     7.25rem
   );

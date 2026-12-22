@@ -257,7 +257,7 @@ export function GameBoard({ dealOnMount = false }: { dealOnMount?: boolean }) {
                 className={cn(
                   "flex w-full flex-wrap justify-center gap-y-2 px-3 pt-3 tiny:gap-y-1 tiny:pt-1.5",
                   // Centred in the half the results leave free.
-                  endScene && "order-1 min-h-[50cqh] content-center pt-0",
+                  endScene && "order-1 min-h-[var(--free)] content-center py-0",
                 )}
               >
                 {opponentPlayers.map((op, i) => (
