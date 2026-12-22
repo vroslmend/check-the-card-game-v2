@@ -23,7 +23,7 @@ import { NewGameModal } from "@/components/modals/NewGameModal";
 import { JoinGameModal } from "@/components/modals/JoinGameModal";
 import { useDevice } from "@/context/DeviceContext";
 import { CardBack } from "@/components/cards/CardBack";
-import { CardFace } from "@/components/cards/CardArt";
+import { FannedFace } from "@/components/cards/CardArt";
 import { PlayingCard } from "@/components/cards/PlayingCard";
 import type { Card } from "shared-types";
 import { Suit, CardRank, MAX_SEATS, MIN_SEATS } from "shared-types";
@@ -154,7 +154,7 @@ const FAN = [
 
 const ArtCard = ({ faceUp, suit }: { faceUp: boolean; suit: Suit }) =>
   faceUp ? (
-    <CardFace card={{ id: suit, suit, rank: CardRank.Ace }} />
+    <FannedFace card={{ id: suit, suit, rank: CardRank.Ace }} />
   ) : (
     <CardBack />
   );

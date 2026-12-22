@@ -67,36 +67,29 @@
   --ink: 30 12% 15%;
   --ink-muted: 34 8% 39%;
   --hairline: 36 15% 78%;
-  --accent: 4 60% 51%;
+  --accent: 3 59% 52%;
   --accent-ink: 30 100% 98%;
 
   /* Elevation — tokened so shadows adapt per theme (a fixed black shadow was
      invisible on dark yet harsh on light). */
   --card-lift-shadow: 0 10px 24px -6px hsl(30 25% 22% / 0.2);
 
-  /* The deck. The fronts are the brightest thing on the table in both themes,
-     because turning one over is the moment the game is about. */
-  --paper: 37 42% 90%;
-  --paper-lit: 40 70% 98%;
-  --paper-ink: 22 13% 13%;
-  --paper-red: 4 58% 49%;
-  --paper-edge: 36 24% 68%;
-  --back: 3 53% 46%;
-  --back-lit: 4 62% 56%;
-  --back-edge: 2 53% 32%;
+  /* The deck. One red does everything: the backs, the red suits and the button
+     you are meant to press. All else is grey. */
+  --paper: 0 0% 100%;
+  --paper-edge: 36 16% 78%;
+  --back-edge: 3 49% 43%;
   --shade: 25 45% 18%;
   --shade-strength: 0.75;
 
   /* The lamp over the table, from its middle outwards. */
-  --lamp-1: 40 60% 97%;
-  --lamp-2: 39 42% 94%;
-  --lamp-3: 38 30% 90%;
-  --table: 37 22% 85%;
-  --slot: 30 20% 30% / 0.09;
-  --suit-red: 4 58% 49%;
-  --tray: 38 38% 95%;
-  --tray-lit: 40 60% 99%;
-  --tray-rim: 0 0% 100%;
+  --lamp-1: 36 29% 94%;
+  --lamp-2: 35 22% 90.5%;
+  --lamp-3: 36 18% 87.5%;
+  --table: 37 16% 84.5%;
+  --slot: 30 20% 20% / 0.16;
+  --suit-red: 3 59% 52%;
+  --tray: 40 40% 99%;
 
   /* shadcn bridge — re-points shadcn's own vars onto the palette so its
      primitives (button, select, dropdown, dialog…) resolve from one source.
@@ -142,28 +135,27 @@
   /* Nudged from 53% so muted text clears 4.5:1 on surface (#242424) too. */
   --ink-muted: 36 5% 57%;
   --hairline: 0 0% 23%;
-  --accent: 2 52% 48%;
+  --accent: 3 59% 52%;
   --accent-ink: 23 100% 97%;
 
   /* A black shadow reads as nothing on the near-black ground; deepen it so a
      lifted card still separates from the table in dark. */
   --card-lift-shadow: 0 14px 30px -6px hsl(0 0% 0% / 0.6);
 
-  --back: 2 51% 45%;
-  --back-lit: 3 54% 54%;
-  --back-edge: 2 53% 28%;
+  /* A clear step above the table, or the fronts sink into it. */
+  --paper: 30 5% 26%;
+  --paper-edge: 30 5% 17%;
+  --back-edge: 3 52% 36%;
   --shade: 0 0% 0%;
   --shade-strength: 1;
 
-  --lamp-1: 15 7% 22%;
-  --lamp-2: 12 6% 16.5%;
-  --lamp-3: 0 3% 11%;
-  --table: 0 2% 7.5%;
-  --slot: 0 0% 0% / 0.32;
-  --suit-red: 4 74% 64%;
-  --tray: 15 6% 14.5%;
-  --tray-lit: 18 7% 19.5%;
-  --tray-rim: 0 0% 100% / 0.1;
+  --lamp-1: 30 5% 17%;
+  --lamp-2: 30 4% 13.5%;
+  --lamp-3: 30 4% 10%;
+  --table: 30 4% 7%;
+  --slot: 0 0% 100% / 0.13;
+  --suit-red: 3 85% 66%;
+  --tray: 30 5% 21%;
 
   /* Custom cursor variables (landing) */
   --cursor-bg: hsl(60 9% 98% / 0.1);
@@ -214,7 +206,7 @@
   --radius-card: 0.625rem;
   /* Playing cards round in proportion, so a small one is the same shape as a
      large one. Both corners of a 5:7 card come out circular. */
-  --radius-playing: 12% / 8.57%;
+  --radius-playing: 14.5% / 10.36%;
   --radius-pill: 9999px;
 }
 
@@ -308,8 +300,8 @@ html {
 /* The shadow under a card that is off the table. Always painted and only its
    opacity moves, which costs nothing per frame; animating box-shadow repaints
    the card on every one. */
-/* A card is a piece of stock with an edge, lit from above. The shadow is
-   measured against the card's own width, so it holds at every size. */
+/* A card is one flat colour with a thin edge under it. The shadow is measured
+   against the card's own width, so it holds at every size. */
 .card-stock {
   container-type: inline-size;
 }
@@ -319,47 +311,28 @@ html {
   inset: 0;
   border-radius: inherit;
   box-shadow:
-    0 2cqw 0 hsl(var(--edge)),
-    0 5cqw 9cqw hsl(var(--shade) / calc(0.5 * var(--shade-strength)));
+    0 1.4cqw 0 hsl(var(--edge)),
+    0 5cqw 10cqw hsl(var(--shade) / calc(0.4 * var(--shade-strength)));
 }
 .card-stock-front {
   --edge: var(--paper-edge);
-  background: linear-gradient(
-    155deg,
-    hsl(var(--paper-lit)),
-    hsl(var(--paper)) 90%
-  );
+  background: hsl(var(--paper));
+  color: hsl(var(--ink));
 }
 .card-stock-back {
   --edge: var(--back-edge);
-  /* The mark woven into the back, faded out behind the real one. One finished
-     picture: masking it on the page made every moving card slow in Safari. */
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E%3Cdefs%3E%3Cpattern id='t' width='20' height='20' patternUnits='userSpaceOnUse'%3E%3Cpath d='M1 11l5 5L17 4' fill='none' stroke='%23570b08' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/pattern%3E%3CradialGradient id='g' cx='50' cy='70' r='86' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.32' stop-color='%23000'/%3E%3Cstop offset='.68' stop-color='%23fff'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Cpath d='M0 0h100v140H0z' fill='url(%23g)'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M0 0h100v140H0z' fill='url(%23t)' mask='url(%23m)' opacity='.42'/%3E%3C/svg%3E")
-      0 0 / 100% 100%,
-    linear-gradient(155deg, hsl(var(--back-lit)), hsl(var(--back)) 85%);
+  background: hsl(var(--accent));
 }
-/* One blink, once it has turned up. */
-.card-eye {
-  transform-box: fill-box;
-  transform-origin: 50% 70%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .card-eye {
-    animation: card-blink 0.24s ease-in-out 1.1s 2;
-  }
-}
-@keyframes card-blink {
-  50% {
-    transform: scaleY(0.06);
-  }
+/* The pile casts one shadow, not one for each card in it. */
+.card-under .card-stock::before {
+  box-shadow: 0 1.4cqw 0 hsl(var(--edge));
 }
 
 /* Faded in while a card is in the air. */
 .card-shadow {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: var(--radius-playing);
   box-shadow: 0 calc(var(--w, 6rem) * 0.26) calc(var(--w, 6rem) * 0.36)
     hsl(var(--shade) / calc(0.6 * var(--shade-strength)));
   opacity: 0;
@@ -369,76 +342,53 @@ html {
   opacity: 1;
 }
 
-/* The body of a card on the table, which is what answers the pointer. */
+/* The body of a card on the table, which is what answers the pointer. It never
+   leaves its place in the grid. */
 .table-card {
   position: relative;
-  transform: var(--lift, none);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-[data-offered="true"] {
-  --lift: translateY(-6%);
+  transition:
+    filter 0.15s,
+    scale 0.15s ease-out;
 }
 @media (hover: hover) {
-  [data-interactive="true"]:hover {
-    --lift: var(--lean, translateY(-5%));
+  [data-interactive="true"]:hover .table-card {
+    filter: brightness(1.08);
   }
 }
-[data-interactive="true"]:active {
-  --lift: translateY(-1%) scale(0.98);
+[data-interactive="true"]:active .table-card {
+  scale: 0.97;
 }
 
-/* Where a card goes: a shallow dip in the table. */
+/* Where a card goes. */
 .table-slot {
-  background: hsl(var(--slot));
-  box-shadow: inset 0 1px 3px hsl(var(--slot));
+  box-shadow: inset 0 0 0 1.5px hsl(var(--slot));
 }
-/* The cards under the top one, seen from slightly above: a stack of edges. */
-.card-pile {
-  --side: calc(var(--w) * 0.0125 * var(--layers));
-  translate: 0 var(--side);
-}
-.card-pile .card-stock-back {
-  background: hsl(var(--back-edge));
-}
-.card-pile .card-stock-back::before {
-  box-shadow: 0 13cqw 20cqw
-    hsl(var(--shade) / calc(0.55 * var(--shade-strength)));
-}
-.card-pile::after {
-  content: "";
+/* Round a pile you may take from right now. */
+.pile-open {
   position: absolute;
-  inset: 60% 0 0;
-  border-radius: 0 0 12% 12% / 0 0 21% 21%;
-  background: repeating-linear-gradient(
-    to top,
-    hsl(var(--back)) 0 1.5px,
-    hsl(var(--back-edge)) 1.5px 3px
-  );
+  inset: -5px;
+  border: 2px solid hsl(var(--accent));
+  border-radius: calc(var(--w) * 0.145 + 5px);
+  pointer-events: none;
 }
 
-/* The action bar is the one thing here you press, so it is the one thing with
-   the build of a button: a tray, and a red key that goes down into it. */
+/* The action bar and the results are the same flat material as the cards. */
 .action-capsule {
-  background: linear-gradient(hsl(var(--tray-lit)), hsl(var(--tray)));
-  box-shadow:
-    inset 0 1px 0 hsl(var(--tray-rim)),
-    0 1px 2px hsl(var(--shade) / 0.35),
-    0 10px 26px -4px hsl(var(--shade) / calc(0.5 * var(--shade-strength)));
+  background: hsl(var(--tray));
+  box-shadow: 0 8px 24px -2px
+    hsl(var(--shade) / calc(0.42 * var(--shade-strength)));
 }
-/* What rises over the table: the results. */
 .table-tray {
-  background: linear-gradient(hsl(var(--tray-lit)), hsl(var(--tray)) 9rem);
-  box-shadow:
-    inset 0 1px 0 hsl(var(--tray-rim)),
-    0 -18px 50px -10px hsl(var(--shade) / calc(0.55 * var(--shade-strength)));
+  background: hsl(var(--tray));
+  box-shadow: 0 -10px 40px -6px
+    hsl(var(--shade) / calc(0.42 * var(--shade-strength)));
 }
 .action-key {
-  background: linear-gradient(hsl(var(--back-lit)), hsl(var(--back)));
+  background: hsl(var(--accent));
   box-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.28),
-    0 3px 0 hsl(var(--back-edge)),
-    0 6px 12px hsl(var(--shade) / 0.35);
-  translate: 0 -1.5px;
+    0 2px 0 hsl(var(--back-edge)),
+    0 5px 12px hsl(var(--shade) / calc(0.3 * var(--shade-strength)));
+  translate: 0 -1px;
   scale: none;
   transition:
     translate 0.09s ease-out,
@@ -446,14 +396,11 @@ html {
     filter 0.15s;
 }
 .action-key:enabled:hover {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
 }
 .action-key:enabled:active {
-  translate: 0 1.5px;
-  box-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.16),
-    0 0 0 hsl(var(--back-edge)),
-    0 1px 2px hsl(var(--shade) / 0.35);
+  translate: 0 1px;
+  box-shadow: 0 0 0 hsl(var(--back-edge));
 }
 
 .table-light {

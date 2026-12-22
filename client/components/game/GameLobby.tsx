@@ -78,7 +78,6 @@ const selectLobbyProps = (state: UIMachineSnapshot) => {
 };
 
 const SEAT_SUITS = [Suit.Spades, Suit.Hearts, Suit.Clubs, Suit.Diamonds];
-const SEAT_ANGLES = [-1.6, 1.1, -0.7, 1.7, -1.2, 0.8];
 
 /** A player as a card: facedown accent back until they declare ready, then
  *  the seat flips to its face — initial as the rank, name where the suit
@@ -105,7 +104,6 @@ const SeatCard = ({
         isYou && "ring-[1.5px] ring-accent ring-offset-2 ring-offset-ground",
         !player.isConnected && "opacity-60",
       )}
-      style={{ rotate: `${SEAT_ANGLES[seat % SEAT_ANGLES.length]}deg` }}
     >
       <motion.div
         className="relative h-full w-full"

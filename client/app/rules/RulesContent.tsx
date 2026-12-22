@@ -214,7 +214,7 @@ export default function RulesContent() {
             <p>Three things live on the table:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
-                <Term>The draw pile</Term>: face down. The number under it is
+                <Term>The draw pile</Term>: face down. The number on its back is
                 how many cards are left.
               </li>
               <li>

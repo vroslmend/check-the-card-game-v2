@@ -30,7 +30,7 @@ Four things hold everywhere:
 
 Components animate with `motion/react`, dialogs and tooltips with CSS classes from `tw-animate-css`. Cards on the table do not use it. `client/components/cards/CardStage.tsx` notes where every card is before and after an update and flies the ones that moved, on paths from `client/lib/card-paths.ts` that keep two trading cards apart. Card and seat sizes come from the `.table-sizes` block in `client/app/globals.css`.
 
-The deck is drawn in `client/components/cards/CardArt.tsx`, fronts as SVG and backs in CSS, and the lobby, home page, rules and footer all use it. A card at rest lies at a slight angle. In a hand that angle comes from the slot, never from the card, because an angle that travelled with a face-down card would let players follow it.
+The deck is drawn in `client/components/cards/CardArt.tsx`, and the lobby, home page, rules and footer all use it. One red (`--accent`) does the backs, the red suits and the main button, and everything else is grey. Cards lie straight in their slots. An angle that travelled with a face-down card would let players follow it.
 
 ## 2. One move, from click to every screen
 

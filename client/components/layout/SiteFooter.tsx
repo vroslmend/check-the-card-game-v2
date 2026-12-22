@@ -57,11 +57,11 @@ function CardIndex({ maker, className }: { maker: Maker; className?: string }) {
     <span
       className={cn(
         styles.index,
-        isRedSuit(maker.suit) && "text-[hsl(var(--paper-red))]",
+        isRedSuit(maker.suit) && "text-[hsl(var(--suit-red))]",
         className,
       )}
     >
-      <span className="block font-black">{maker.name[0]}</span>
+      <span className="block font-extrabold">{maker.name[0]}</span>
       <SuitMark suit={maker.suit} className={styles.suit} />
     </span>
   );
@@ -109,7 +109,7 @@ function SignedCard({
         <div
           className={cn(
             styles.side,
-            "card-stock-front text-[hsl(var(--paper-ink))]",
+            "card-stock-front",
             isDealing && styles.face,
           )}
         >

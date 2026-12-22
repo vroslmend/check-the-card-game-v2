@@ -16,6 +16,8 @@ interface PlayingCardProps {
   turnFrom?: { up: boolean; card?: Card } | null;
   /** On the table a card can be picked up, and its shadow turns with it. */
   onTable?: boolean;
+  /** Shown on the back in place of the mark (the deck). */
+  backCount?: number;
 }
 
 export function PlayingCard({
@@ -25,6 +27,7 @@ export function PlayingCard({
   className,
   turnFrom = null,
   onTable = false,
+  backCount,
 }: PlayingCardProps) {
   const showFront = !faceDown;
 
@@ -94,7 +97,7 @@ export function PlayingCard({
           // Edge-on, or both sides show at once.
           transition={{ duration: 0.04, delay: wait + 0.23 }}
         >
-          <CardBack />
+          <CardBack count={backCount} />
         </motion.div>
       </motion.div>
     </div>
