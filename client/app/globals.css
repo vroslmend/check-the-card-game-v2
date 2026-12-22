@@ -83,7 +83,6 @@
   --paper-edge: 36 24% 68%;
   --back: 3 53% 46%;
   --back-lit: 4 62% 56%;
-  --back-line: 2 55% 39%;
   --back-edge: 2 53% 32%;
   --shade: 25 45% 18%;
   --shade-strength: 0.75;
@@ -152,7 +151,6 @@
 
   --back: 2 51% 45%;
   --back-lit: 3 54% 54%;
-  --back-line: 2 54% 39%;
   --back-edge: 2 53% 28%;
   --shade: 0 0% 0%;
   --shade-strength: 1;
@@ -322,8 +320,7 @@ html {
   border-radius: inherit;
   box-shadow:
     0 2cqw 0 hsl(var(--edge)),
-    0 3.5cqw 5cqw hsl(var(--shade) / calc(0.4 * var(--shade-strength))),
-    0 10cqw 20cqw hsl(var(--shade) / calc(0.3 * var(--shade-strength)));
+    0 5cqw 9cqw hsl(var(--shade) / calc(0.5 * var(--shade-strength)));
 }
 .card-stock-front {
   --edge: var(--paper-edge);
@@ -335,23 +332,12 @@ html {
 }
 .card-stock-back {
   --edge: var(--back-edge);
-  background: linear-gradient(
-    155deg,
-    hsl(var(--back-lit)),
-    hsl(var(--back)) 85%
-  );
-}
-/* The mark woven into the back. It fades out behind the real one. */
-.card-weave {
-  background-color: hsl(var(--back-line));
-  border-radius: inherit;
-  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1 11l5 5L17 4' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-image:
-    var(--tick), radial-gradient(farthest-corner, transparent 32%, #000 68%);
-  mask-size:
-    20% 14.2857%,
-    100% 100%;
-  mask-composite: intersect;
+  /* The mark woven into the back, faded out behind the real one. One finished
+     picture: masking it on the page made every moving card slow in Safari. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'%3E%3Cdefs%3E%3Cpattern id='t' width='20' height='20' patternUnits='userSpaceOnUse'%3E%3Cpath d='M1 11l5 5L17 4' fill='none' stroke='%23570b08' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/pattern%3E%3CradialGradient id='g' cx='50' cy='70' r='86' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.32' stop-color='%23000'/%3E%3Cstop offset='.68' stop-color='%23fff'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Cpath d='M0 0h100v140H0z' fill='url(%23g)'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M0 0h100v140H0z' fill='url(%23t)' mask='url(%23m)' opacity='.42'/%3E%3C/svg%3E")
+      0 0 / 100% 100%,
+    linear-gradient(155deg, hsl(var(--back-lit)), hsl(var(--back)) 85%);
 }
 /* One blink, once it has turned up. */
 .card-eye {
@@ -516,8 +502,7 @@ html {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: 0.07;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 -.014'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* The table's one set of sizes. Cards take the room the board really has, so a
@@ -581,7 +566,7 @@ html {
 }
 .table-sizes[data-end] {
   --band: min(
-    (var(--free) - 1.25rem - var(--rows) * 2.5rem) / (2.8 * var(--rows)),
+    (var(--free) - 1.5rem - var(--rows) * 2.75rem) / (2.8 * var(--rows)),
     (var(--seat) - var(--gap-band) - var(--apart)) / 2,
     7.25rem
   );

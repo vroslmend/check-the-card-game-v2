@@ -2,7 +2,6 @@
 export function CardBack() {
   return (
     <div className="card-stock card-stock-back relative h-full w-full rounded-playing">
-      <span aria-hidden className="card-weave absolute inset-0" />
       <svg
         viewBox="0 0 100 140"
         aria-hidden

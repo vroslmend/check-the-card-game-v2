@@ -341,13 +341,13 @@ export const GameLobby = () => {
     maxPlayers >= 6
       ? "w-16 sm:w-20 roomy:w-28"
       : maxPlayers >= 4
-        ? "w-20 sm:w-24 roomy:w-32"
-        : "w-24 sm:w-28 roomy:w-36";
+        ? "w-[min(5rem,(100%-3rem)/4)] sm:w-24 sideways:w-20 roomy:w-32"
+        : "w-24 sm:w-28 sideways:w-20 roomy:w-36";
 
   return (
     <div className="relative isolate flex h-full w-full flex-col overflow-hidden bg-ground font-game [container-type:size]">
       <TableLight seats={[]} />
-      <div className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6">
+      <div className="flex h-14 shrink-0 items-center justify-between px-4 sideways:pointer-events-none sideways:absolute sideways:inset-x-0 sideways:top-0 sideways:*:pointer-events-auto md:px-6">
         <Link
           href="/"
           className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-ink"
@@ -381,7 +381,9 @@ export const GameLobby = () => {
           when there is room, but justify-center puts the overflow past the top
           edge, where scrolling cannot reach it. */}
       <main className="mx-auto my-auto flex w-full max-w-4xl flex-col items-center px-4 pb-14 text-center short:pb-4 tiny:pb-2">
-        <p className="text-sm font-bold text-ink-muted">Private table</p>
+        <p className="text-sm font-bold text-ink-muted sideways:hidden">
+          Private table
+        </p>
 
         <button
           onClick={copyInvite}
@@ -396,7 +398,7 @@ export const GameLobby = () => {
             : "Tap the code to copy an invite link"}
         </p>
 
-        <div className="mt-10 flex flex-wrap items-start justify-center gap-4 short:mt-4 tiny:mt-2 sm:gap-6 roomy:mt-10">
+        <div className="mt-10 flex w-full flex-wrap items-start justify-center gap-4 short:mt-4 tiny:mt-2 sm:gap-6 roomy:mt-10">
           {players.map((p, seat) => (
             <div
               key={p.id}
@@ -441,10 +443,12 @@ export const GameLobby = () => {
           ))}
         </div>
 
-        <p className="mt-8 text-sm font-semibold text-ink-muted short:mt-3 tiny:mt-1 roomy:mt-9">
+        <p className="mt-8 text-sm font-semibold text-ink-muted short:mt-3 tiny:hidden roomy:mt-9">
           {players.length} of {maxPlayers} seats filled
         </p>
-        <p className="mt-1 h-5 text-sm text-ink-muted">{statusLine}</p>
+        <p className="mt-1 h-5 text-sm text-ink-muted tiny:mt-2">
+          {statusLine}
+        </p>
 
         <button
           onClick={action.onClick}
