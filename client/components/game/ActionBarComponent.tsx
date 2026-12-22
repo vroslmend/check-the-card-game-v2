@@ -72,7 +72,8 @@ const TimeLeft = ({
     });
     const hurry = el.animate(
       { stroke: ["hsl(var(--ink) / 0.55)", "hsl(var(--suit-red))"] },
-      { duration: 600, delay: Math.max(0, left - HURRY_MS), fill: "both" },
+      // Below zero it is already red, and stays so when the bubble changes size.
+      { duration: 600, delay: left - HURRY_MS, fill: "both" },
     );
     return () => {
       run.cancel();
