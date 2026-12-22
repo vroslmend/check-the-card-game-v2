@@ -139,7 +139,7 @@ export const SidePanel = () => {
     if (chatVisible && window.matchMedia("(pointer: fine)").matches) {
       // preventScroll: focusing an input still off-screen (the panel enters
       // from x:100%) otherwise scrolls the overflow-hidden board sideways and
-      // drags every layoutId card with it (the chat-tab-only board jolt).
+      // drags every card with it (the chat-tab-only board jolt).
       inputRef.current?.focus({ preventScroll: true });
     }
   }, [chatVisible]);
