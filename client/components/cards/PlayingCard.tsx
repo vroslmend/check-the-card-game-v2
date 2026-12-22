@@ -91,7 +91,8 @@ export function PlayingCard({
           className="absolute w-full h-full"
           style={{ scaleX: -1 }}
           variants={{ front: { opacity: 0 }, back: { opacity: 1 } }}
-          transition={{ duration: 0.1, delay: wait + 0.2 }}
+          // Edge-on, or both sides show at once.
+          transition={{ duration: 0.04, delay: wait + 0.23 }}
         >
           <CardBack />
         </motion.div>
