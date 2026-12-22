@@ -44,6 +44,7 @@
     "check:refused": "node scripts/check-refused-action-answered.mjs",
     "check:malformed": "node scripts/check-malformed-payload.mjs",
     "check:chat": "node scripts/check-chat-retention.mjs",
+    "check:paths": "node scripts/check-card-paths.mjs",
     "check:limits": "node scripts/check-resource-limits.mjs",
     "check:origins": "node scripts/check-origin-admission.mjs",
     "probe": "node tools/probe/probe.mjs",

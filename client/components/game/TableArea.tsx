@@ -208,7 +208,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
             faceDown
             canInteract={canDrawFromDeck}
             onClick={handleDeckClick}
-            className="w-[min(8vh,15vw)]"
+            className="w-[var(--own)]"
           />
           {/* Reshuffle: two ghost backs fan out behind the pile and collapse
               back in — the deck visibly re-forms. No layout projection. */}
@@ -221,7 +221,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
                 ].map(([rot, dx]) => (
                   <motion.span
                     key={rot}
-                    className="pointer-events-none absolute inset-0 -z-10 rounded-card bg-accent"
+                    className="pointer-events-none absolute inset-0 -z-10 rounded-playing bg-accent"
                     initial={{ opacity: 0.7, rotate: rot, x: dx }}
                     animate={{ opacity: 0, rotate: 0, x: 0 }}
                     exit={{ opacity: 0 }}
@@ -239,7 +239,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
 
       {/* The drawn-card slot keeps its full size even while empty so the deck
           and discard piles don't shift sideways on every draw/discard. */}
-      <div className="relative w-[min(8vh,15vw)] aspect-[5/7]">
+      <div className="relative w-[var(--own)] aspect-[5/7]">
         {drawnCard && (
           <TableCard
             key={drawnCard.id}
@@ -261,7 +261,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
             isMatchTarget={matchWindowOpen}
             canInteract={canDrawFromDiscard || canDiscardDrawnCard}
             onClick={handleDiscardClick}
-            className="w-[min(8vh,15vw)]"
+            className="w-[var(--own)]"
           />
           {/* A match lands with one quiet accent beat at the point of impact
               (the PENALTY. stamp owns the failure case). */}
@@ -269,7 +269,7 @@ export const TableArea = ({ drawnCard }: TableAreaProps) => {
             {matchPulse && !reduced && (
               <motion.div
                 key={matchPulse}
-                className="pointer-events-none absolute inset-0 z-30 rounded-card ring-2 ring-accent"
+                className="pointer-events-none absolute inset-0 z-30 rounded-playing ring-2 ring-accent"
                 initial={{ opacity: 0.9, scale: 1 }}
                 animate={{ opacity: 0, scale: 1.12 }}
                 exit={{ opacity: 0 }}

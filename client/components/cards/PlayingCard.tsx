@@ -23,9 +23,9 @@ const PlayingCardRenderer = ({ card }: { card: Card }) => {
   return (
     <div
       className={cn(
-        "relative h-full w-full overflow-hidden rounded-card border bg-surface border-hairline",
+        "relative h-full w-full overflow-hidden rounded-playing border bg-surface border-hairline",
         "flex flex-col items-center justify-center font-game @container/card",
-        isRed ? "text-accent" : "text-ink",
+        isRed ? "text-[hsl(var(--face-red))]" : "text-ink",
       )}
     >
       <span className="card-rank-text font-extrabold leading-none">

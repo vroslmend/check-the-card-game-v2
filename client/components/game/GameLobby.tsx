@@ -96,7 +96,7 @@ const SeatCard = ({
   return (
     <div
       className={cn(
-        "relative h-full w-full rounded-card",
+        "relative h-full w-full rounded-playing",
         isYou && "ring-[1.5px] ring-accent ring-offset-2 ring-offset-ground",
         !player.isConnected && "opacity-60",
       )}
@@ -110,7 +110,7 @@ const SeatCard = ({
         }
       >
         <motion.div
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-card border border-hairline bg-surface px-1"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-playing border border-hairline bg-surface px-1"
           animate={{ opacity: showFace ? 1 : 0 }}
           transition={reduced ? { duration: 0 } : { duration: 0.1, delay: 0.2 }}
         >
@@ -431,7 +431,7 @@ export const GameLobby = () => {
               key={`empty-${i}`}
               className={cn("flex flex-col items-center gap-2", seatWidth)}
             >
-              <div className="flex aspect-[5/7] w-full items-center justify-center rounded-card border border-hairline">
+              <div className="flex aspect-[5/7] w-full items-center justify-center rounded-playing border border-hairline">
                 <span className="text-xs font-semibold text-ink-muted">
                   Open
                 </span>

@@ -54,7 +54,7 @@ export const VisualCardStack = ({
         aria-label={`${title}${count ? ` (${count})` : ""}`}
         onClick={onClick}
         className={cn(
-          "relative w-[min(8vh,15vw)] aspect-[5/7] rounded-card",
+          "relative w-[var(--own)] aspect-[5/7] rounded-playing",
           canInteract
             ? "cursor-pointer transition-[filter] hover:brightness-110"
             : "cursor-default",
@@ -63,7 +63,7 @@ export const VisualCardStack = ({
       >
         <div
           aria-hidden
-          className="absolute inset-0 rounded-card border border-hairline"
+          className="absolute inset-0 rounded-playing border border-hairline"
         />
         {/* A still card under the top one keeps the pile whole while the top
             card flies away or a new one is on its way in. */}
@@ -93,7 +93,7 @@ export const VisualCardStack = ({
         {canInteract && (
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-card border-2 border-accent"
+            className="pointer-events-none absolute inset-0 rounded-playing border-2 border-accent"
           />
         )}
         {/* Chips wait for the card to land (topInFlight). Sealed = "can't be

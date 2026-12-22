@@ -6,7 +6,7 @@
  * on) these classes.
  *
  * The ring must share the card's EXACT outer box: `inset-0` (no inset) and
- * `rounded-card` (the card's own radius). Tailwind's `ring-*` is an outset
+ * `rounded-playing` (the card's own radius). Tailwind's `ring-*` is an outset
  * box-shadow, so a same-size, same-radius element draws its band right on the
  * card's true outer edge. The old `inset-0.5 rounded-md` sat 2px inside the
  * card with a smaller 6px corner, so the card body (its red fill) peeked out
@@ -18,4 +18,4 @@
  * site; the meaning is carried by a corner badge, never by the hue alone.
  */
 export const CARD_RING_GEOMETRY =
-  "pointer-events-none absolute inset-0 z-20 rounded-card";
+  "pointer-events-none absolute inset-0 z-20 rounded-playing";

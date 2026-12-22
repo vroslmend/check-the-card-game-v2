@@ -22,6 +22,10 @@
    a maximised browser at 1080p leaves 910, and the board uses 862 of that. */
 @custom-variant cramped (@media (max-height: 820px));
 
+/* A phone on its side. The action bar stands beside your hand instead of under
+   it, and its row goes to the cards. */
+@custom-variant sideways (@media (max-height: 560px) and (min-width: 640px));
+
 /* ============================================================================
    Design tokens — "The Clean One, multiplayer" (Round 4 visual identity)
    Four roles per theme: ground / surface / ink / accent (+ surface-2,
@@ -64,6 +68,7 @@
   /* Elevation — tokened so shadows adapt per theme (a fixed black shadow was
      invisible on dark yet harsh on light). */
   --card-lift-shadow: 0 10px 24px -6px hsl(30 25% 22% / 0.2);
+  --face-red: 4 62% 47%;
 
   /* shadcn bridge — re-points shadcn's own vars onto the palette so its
      primitives (button, select, dropdown, dialog…) resolve from one source.
@@ -115,6 +120,8 @@
   /* A black shadow reads as nothing on the near-black ground; deepen it so a
      lifted card still separates from the table in dark. */
   --card-lift-shadow: 0 14px 30px -6px hsl(0 0% 0% / 0.6);
+  /* The accent is a fill. As thin strokes on a dark card it falls under 3:1. */
+  --face-red: 4 78% 64%;
 
   /* Custom cursor variables (landing) */
   --cursor-bg: hsl(60 9% 98% / 0.1);
@@ -163,6 +170,9 @@
   --font-game: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 0.625rem;
+  /* Playing cards round in proportion, so a small one is the same shape as a
+     large one. Both corners of a 5:7 card come out circular. */
+  --radius-playing: 12% / 8.57%;
   --radius-pill: 9999px;
 }
 
@@ -265,22 +275,99 @@ html {
   pointer-events: none;
 }
 
+/* The table's one set of sizes. Cards take the room the board really has, so a
+   crowded phone and an empty desktop both fill, and no size is picked by hand
+   per breakpoint. GameBoard sets --rows, --per-row and --smaller. */
+.table-room {
+  container: table / size;
+}
+.table-sizes {
+  /* Names, gaps, the caption and the action bar: everything that is not card. */
+  --furniture: 18.5rem;
+  --gap-band: 0.375rem;
+  --gap-own: 0.5rem;
+  /* Between one hand and the next. Wide enough that two hands never read as
+     one row of cards. */
+  --apart: max(1.25rem, 3.5cqw);
+  /* Capped, so a wide screen gathers the hands instead of spreading them: a
+     trade between two of them has to fit in one look. */
+  --seat: min((100cqw - 1.5rem) / var(--per-row), 20rem);
+  --own: clamp(
+    1.25rem,
+    min(
+      (100cqh - var(--furniture) - var(--rows) * 2rem) /
+        (1.4 * (3 + 2 * var(--rows) * var(--smaller))),
+      21cqw
+    ),
+    7.25rem
+  );
+  --band: min(
+    var(--own) * var(--smaller),
+    (var(--seat) - var(--gap-band) - var(--apart)) / 2
+  );
+}
+@media (max-height: 820px) {
+  .table-sizes {
+    --furniture: 15rem;
+  }
+}
+@media (max-height: 700px) {
+  .table-sizes {
+    --furniture: 10.5rem;
+    --gap-band: 0.25rem;
+    --gap-own: 0.375rem;
+  }
+}
+/* The `sideways` variant's row budget: no action bar in it. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .table-sizes {
+    --furniture: 5.25rem;
+  }
+}
+/* The results take the bottom half, and every hand is in the band. */
+.table-sizes[data-end] {
+  --band: min(
+    (50cqh - var(--rows) * 2.5rem) / (2.8 * var(--rows)),
+    (var(--seat) - var(--gap-band) - var(--apart)) / 2,
+    7.25rem
+  );
+}
+/* A hand that grew by penalties shrinks its own cards rather than push into the
+   next seat. */
+.table-hand {
+  --gap: var(--gap-own);
+  --room: calc(100cqw - 1.5rem);
+  --most: var(--own);
+  --card: min(
+    var(--most),
+    (var(--room) - (var(--columns) - 1) * var(--gap)) / var(--columns)
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--card));
+  gap: var(--gap);
+}
+.table-hand[data-size="band"] {
+  --gap: var(--gap-band);
+  --room: calc(var(--seat) - var(--apart));
+  --most: var(--band);
+}
+
 /* Card face typography scales with the card via container-query units, with a
    fixed fallback for browsers that can't resolve cq units (e.g. older
    Firefox/Zen builds, where the text otherwise renders at size 0). */
 .card-rank-text {
   font-size: 1.5rem;
-  font-size: clamp(1.1rem, 34cqw, 2.2rem);
+  font-size: clamp(0.9rem, 44cqw, 4rem);
 }
 
 .card-suit-glyph {
   font-size: 1.2rem;
-  font-size: clamp(0.9rem, 26cqw, 1.7rem);
+  font-size: clamp(0.7rem, 32cqw, 3rem);
 }
 
 .card-back-count {
   font-size: 1.3rem;
-  font-size: clamp(0.9rem, 30cqw, 1.9rem);
+  font-size: clamp(0.9rem, 34cqw, 3rem);
 }
 
 @media (prefers-reduced-motion: reduce) {

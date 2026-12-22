@@ -29,16 +29,14 @@ interface PlayerHandProps {
   player: Player;
   isLocalPlayer: boolean;
   onCardClick: (cardIndex: number) => void;
-  className?: string;
   canInteract: boolean;
   isLocked?: boolean;
   selectedCardIndex?: number | null;
   /** Position around the table; staggers the end-of-round reveal and the
    *  deal ripple. */
   tableIndex: number;
-  /** Dense seat: smaller cells and tighter grid, so a full table of
-   *  opponents fits a phone. The local player's own hand stays regular. */
-  dense?: boolean;
+  /** Sits in the row across the table rather than in front of you. */
+  inBand?: boolean;
 }
 
 const selectContext = (state: UIMachineSnapshot) => {
@@ -61,12 +59,11 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
   player,
   isLocalPlayer,
   onCardClick,
-  className,
   canInteract,
   isLocked = false,
   selectedCardIndex = null,
   tableIndex,
-  dense = false,
+  inBand = false,
 }) => {
   const {
     visibleCards,
@@ -188,32 +185,16 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
     gameStage === GameStage.INITIAL_PEEK &&
     visibleCards.some((vc) => vc.source === "initial-peek");
 
-  // Dimmed card by card, never on the hand: opacity here would form a stacking
-  // context and trap a card flying in or out underneath the next seat.
-  const combinedClass = cn(dense && "gap-1", className);
-
   return (
-    <HandGrid numItems={handToDisplay.length} className={combinedClass}>
+    <HandGrid numItems={handToDisplay.length} size={inBand ? "band" : "own"}>
       {displayEntries.map(({ card, index }) => {
         // Keyed by position, because the slot is what stays put. Cards come and
         // go in it, and the outline underneath shows where one is missing.
         const slot = (content?: React.ReactNode) => (
-          <div
-            key={index}
-            className={cn(
-              "relative aspect-[5/7]",
-              // svh, not vh: stable while mobile browser chrome collapses.
-              // Dense cells trade size for fitting six seats on a phone. The
-              // 3.5rem cap is for mid-width portrait tablets; at @4xl a full
-              // row fits anyway and the cap lifts.
-              dense
-                ? "w-[min(6.5svh,9.5vw,3.5rem)] tiny:w-[min(5.5svh,9.5vw,3.5rem)] @4xl:w-[min(8svh,11.5vw)]"
-                : "w-[min(8svh,15vw)] tiny:w-[min(7svh,15vw)]",
-            )}
-          >
+          <div key={index} className="relative aspect-[5/7]">
             <div
               aria-hidden
-              className="absolute inset-0 rounded-card border border-hairline"
+              className="absolute inset-0 rounded-playing border border-hairline"
             />
             {content}
           </div>
@@ -292,8 +273,10 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
             card={isFaceUp ? (cardToRender as Card) : undefined}
             className={cn(
               "data-[interactive=true]:cursor-pointer",
-              "data-[interactive=true]:hover:filter-[brightness(1.15)]",
-              isLocked && "opacity-60",
+              // Dimmed card by card, never on the hand: opacity there would
+              // form a stacking context and trap a flying card under the next
+              // seat.
+              isLocked && !isEndStage && "opacity-60",
             )}
             data-interactive={canInteract && !isLocked}
             onClick={() => canInteract && !isLocked && onCardClick?.(index)}

@@ -51,7 +51,7 @@ export function TableCard({
       {...rest}
       data-card={id}
       data-place={place}
-      className={cn("absolute inset-0 rounded-card", className)}
+      className={cn("group absolute inset-0 rounded-playing", className)}
     >
       <span data-shadow aria-hidden className="card-shadow" />
       <PlayingCard
@@ -59,7 +59,9 @@ export function TableCard({
         faceDown={!up}
         backCount={backCount}
         turnFrom={turnFrom}
-        className="h-full w-full"
+        // A card you can pick up rises to meet the pointer and dips when
+        // pressed. On the inner element, so a flight can own the outer one.
+        className="h-full w-full transition-transform duration-150 ease-out group-data-[interactive=true]:group-hover:-translate-y-1 group-data-[interactive=true]:group-active:translate-y-0 group-data-[interactive=true]:group-active:scale-[0.97]"
       />
       {children}
     </div>
