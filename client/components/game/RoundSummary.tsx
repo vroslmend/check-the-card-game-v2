@@ -22,6 +22,8 @@ interface RoundSummaryProps {
   playerTotals: Record<string, number>;
   /** Non-host players who have signalled they want a rematch (advisory tally). */
   rematchVotes: string[];
+  /** The server is still scoring and would drop a press without a word. */
+  scoring: boolean;
   onPlayAgain: () => void;
   onRequestPlayAgain: () => void;
   onLeave: () => void;
@@ -75,6 +77,7 @@ export const RoundSummary = ({
   playerWins,
   playerTotals,
   rematchVotes,
+  scoring,
   onPlayAgain,
   onRequestPlayAgain,
   onLeave,
@@ -212,7 +215,7 @@ export const RoundSummary = ({
           ceiling is what keeps the revealed hands visible, so it may not be
           raised to fit more rows; the floor only catches a screen so short
           that the buttons would clip. */}
-      <div className="mx-auto flex max-h-[max(48vh,12rem)] w-full max-w-2xl flex-col gap-3 px-5 py-5 sm:px-8">
+      <div className="mx-auto flex max-h-[max(48vh,12rem)] w-full max-w-2xl flex-col gap-3 px-5 py-5 tiny:gap-2 tiny:py-3 broad:max-w-4xl broad:py-4 sm:px-8">
         {/* Heading and rows scroll together. Only the actions are pinned: on a
             phone the heading costs as much as the whole row list, and pinning
             it too leaves the sheet with no room to show a single score. */}
@@ -226,18 +229,18 @@ export const RoundSummary = ({
               bar rather than beside it. */}
           <div
             ref={listRef}
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-3"
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-3 broad:grid broad:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] broad:gap-x-10"
           >
-            <div>
+            <div className="broad:sticky broad:top-0 broad:row-span-2 broad:self-start">
               <p className="truncate text-xs font-semibold uppercase tracking-widest text-ink-muted">
                 Round {roundNumber}
               </p>
-              <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+              <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-ink tiny:mt-0 tiny:text-2xl sm:text-4xl">
                 {title}
               </h2>
               {winners.length > 0 && (
                 <motion.div
-                  className="mt-2 h-1 rounded-full bg-accent"
+                  className="mt-2 h-1 rounded-full bg-accent tiny:mt-1"
                   style={{ originX: 0, width: "clamp(4rem, 30%, 10rem)" }}
                   initial={{ scaleX: reduced ? 1 : 0 }}
                   animate={{ scaleX: 1 }}
@@ -248,10 +251,12 @@ export const RoundSummary = ({
                   }
                 />
               )}
-              <p className="mt-2 text-sm text-ink-muted">{caption}</p>
+              <p className="mt-2 text-sm text-ink-muted tiny:mt-1.5">
+                {caption}
+              </p>
             </div>
 
-            <div className="mt-3 divide-y divide-hairline">
+            <div className="mt-3 divide-y divide-hairline tiny:mt-1 broad:mt-0">
               {sorted.map((player, i) => {
                 const isWinner = winnerIds.includes(player.id);
                 const dq = player.status === PlayerStatus.DISQUALIFIED;
@@ -273,7 +278,10 @@ export const RoundSummary = ({
                   .filter(Boolean)
                   .join(" · ");
                 return (
-                  <div key={player.id} className="flex items-center gap-3 py-2">
+                  <div
+                    key={player.id}
+                    className="flex items-center gap-3 py-2 tiny:py-1"
+                  >
                     <span className="w-5 shrink-0 text-sm font-semibold tabular-nums text-ink-muted">
                       {i + 1}
                     </span>
@@ -362,14 +370,15 @@ export const RoundSummary = ({
         {/* The status line takes a row of its own rather than sitting between
             the buttons. Wedged in the middle it pushed each button onto its
             own line, and on a phone that cost more height than the scores. */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pt-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pt-1 tiny:gap-y-1 tiny:pt-0">
           {isGameMaster ? (
             <button
               onClick={() => {
                 play("click");
                 onPlayAgain();
               }}
-              className="flex h-11 items-center rounded-full bg-accent px-6 text-sm font-bold text-accent-ink transition-colors hover:bg-accent/90"
+              disabled={scoring}
+              className="flex h-11 items-center rounded-full bg-accent px-6 text-sm max-sm:px-4 font-bold text-accent-ink transition hover:bg-accent/90 disabled:opacity-40"
             >
               Play again
             </button>
@@ -379,9 +388,10 @@ export const RoundSummary = ({
                 play("click");
                 onRequestPlayAgain();
               }}
+              disabled={scoring}
               aria-pressed={localWantsRematch}
               className={cn(
-                "flex h-11 items-center rounded-full px-6 text-sm font-bold transition-colors",
+                "flex h-11 items-center rounded-full px-6 text-sm font-bold transition max-sm:px-4 disabled:opacity-40",
                 localWantsRematch
                   ? "bg-accent text-accent-ink hover:bg-accent/90"
                   : "border border-hairline bg-surface text-ink hover:border-ink-muted",
@@ -397,7 +407,7 @@ export const RoundSummary = ({
               play("click");
               onToggleChat();
             }}
-            className="flex h-11 items-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+            className="flex h-11 items-center rounded-full border border-hairline bg-surface px-5 text-sm font-semibold text-ink-muted max-sm:px-4 transition-colors hover:border-ink-muted hover:text-ink"
           >
             Table talk
           </button>
@@ -408,7 +418,7 @@ export const RoundSummary = ({
             Back to home
           </button>
           {status && (
-            <span className="basis-full text-sm font-semibold text-ink-muted">
+            <span className="basis-full broad:ml-auto broad:basis-auto text-sm font-semibold text-ink-muted">
               {status}
             </span>
           )}

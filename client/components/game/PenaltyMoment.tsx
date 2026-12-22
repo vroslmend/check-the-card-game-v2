@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useUISelector, type UIMachineSnapshot } from "@/context/GameUIContext";
 import { claimStampSlot } from "@/lib/stampQueue";
+import { settlesIn } from "@/components/cards/CardStage";
 
 const PENALTY_HOLD_MS = 1200;
 const PENALTY_SLOT_MS = 1500;
@@ -49,7 +50,7 @@ export function usePenaltyMoment(): PenaltyMomentInfo | null {
       prevIdRef.current = latest.id;
       // Queue behind any stamp already playing (two players can earn
       // MATCH. and PENALTY. inside one matching window).
-      const delay = claimStampSlot(PENALTY_SLOT_MS);
+      const delay = claimStampSlot(PENALTY_SLOT_MS, settlesIn());
       const t = setTimeout(
         () => setMoment({ name: latest.name!, key: latest.id }),
         delay,

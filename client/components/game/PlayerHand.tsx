@@ -5,8 +5,7 @@ import { useUISelector, type UIMachineSnapshot } from "@/context/GameUIContext";
 import { HandGrid } from "./HandGrid";
 import { type Player, type Card, GameStage } from "shared-types";
 import { cn } from "@/lib/utils";
-import { PlayingCard } from "../cards/PlayingCard";
-import { CardFlight } from "../cards/CardFlight";
+import { TableCard } from "../cards/TableCard";
 import { CARD_RING_GEOMETRY } from "../cards/cardRing";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
@@ -30,16 +29,14 @@ interface PlayerHandProps {
   player: Player;
   isLocalPlayer: boolean;
   onCardClick: (cardIndex: number) => void;
-  className?: string;
   canInteract: boolean;
   isLocked?: boolean;
   selectedCardIndex?: number | null;
   /** Position around the table; staggers the end-of-round reveal and the
    *  deal ripple. */
   tableIndex: number;
-  /** Dense seat: smaller cells and tighter grid, so a full table of
-   *  opponents fits a phone. The local player's own hand stays regular. */
-  dense?: boolean;
+  /** Sits in the row across the table rather than in front of you. */
+  inBand?: boolean;
 }
 
 const selectContext = (state: UIMachineSnapshot) => {
@@ -62,12 +59,11 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
   player,
   isLocalPlayer,
   onCardClick,
-  className,
   canInteract,
   isLocked = false,
   selectedCardIndex = null,
   tableIndex,
-  dense = false,
+  inBand = false,
 }) => {
   const {
     visibleCards,
@@ -167,20 +163,6 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEndStage, reducedMotion, player.hand.length, tableIndex]);
 
-  // Deal ripple: only the commit that swaps DEALING -> INITIAL_PEEK mounts
-  // the hand cells, and only that commit gets per-card layout delays (a
-  // dealer's sweep: tableIndex*80 + cardIndex*40ms). Interrupted flights
-  // never carry a delay: the projection timing problem is with delays on
-  // flights already in progress, not on cells being mounted, and its WAAPI
-  // form was fixed in motion 12.42.2.
-  const prevStageRef = React.useRef(gameStage);
-  const dealtThisCommit =
-    prevStageRef.current === GameStage.DEALING &&
-    gameStage === GameStage.INITIAL_PEEK;
-  React.useEffect(() => {
-    prevStageRef.current = gameStage;
-  });
-
   const handToDisplay =
     isLocalPlayer && !isEndStage
       ? player.hand.map((card) =>
@@ -203,33 +185,21 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
     gameStage === GameStage.INITIAL_PEEK &&
     visibleCards.some((vc) => vc.source === "initial-peek");
 
-  const combinedClass = cn(
-    isLocked && "opacity-60",
-    dense && "gap-1",
-    className,
-  );
-
   return (
-    <HandGrid numItems={handToDisplay.length} className={combinedClass}>
+    <HandGrid numItems={handToDisplay.length} size={inBand ? "band" : "own"}>
       {displayEntries.map(({ card, index }) => {
-        // An empty slot: a hairline-outlined placeholder, no card, no motion,
-        // keyed by position so it never animates and never takes a click.
-        if (card === null) {
-          return (
+        // Keyed by position, because the slot is what stays put. Cards come and
+        // go in it, and the outline underneath shows where one is missing.
+        const slot = (content?: React.ReactNode) => (
+          <div key={index} className="relative aspect-[5/7]">
             <div
-              key={`slot-${index}`}
               aria-hidden
-              className={cn(
-                "relative aspect-[5/7]",
-                dense
-                  ? "w-[min(6.5svh,9.5vw,3.5rem)] tiny:w-[min(5.5svh,9.5vw,3.5rem)] @4xl:w-[min(8svh,11.5vw)]"
-                  : "w-[min(8svh,15vw)] tiny:w-[min(7svh,15vw)]",
-              )}
-            >
-              <div className="absolute inset-0 rounded-card border border-hairline" />
-            </div>
-          );
-        }
+              className="absolute inset-0 rounded-playing border border-hairline"
+            />
+            {content}
+          </div>
+        );
+        if (card === null) return slot();
 
         const isCardVisible = visibleCards.some(
           (vc) => vc.playerId === player.id && vc.cardIndex === index,
@@ -295,126 +265,91 @@ const PlayerHand: React.FC<PlayerHandProps> = ({
           publicPenalty!.playerId === player.id &&
           publicPenalty!.cardIndex === index;
 
-        return (
-          <div
+        return slot(
+          <TableCard
             key={card.id}
+            id={card.id}
+            place={`hand:${player.id}:${index}`}
+            card={isFaceUp ? (cardToRender as Card) : undefined}
             className={cn(
-              "relative aspect-[5/7]",
-              // svh, not vh: stable while mobile browser chrome collapses.
-              // Dense cells trade size for fitting six seats on a phone —
-              // their taps are occasional (ability targeting), not constant.
-              // The 3.5rem cap is for mid-width portrait tablets; at @4xl a
-              // full row fits anyway and the cap lifts, so desktop and
-              // half-screen sizes are unchanged.
-              dense
-                ? "w-[min(6.5svh,9.5vw,3.5rem)] tiny:w-[min(5.5svh,9.5vw,3.5rem)] @4xl:w-[min(8svh,11.5vw)]"
-                : "w-[min(8svh,15vw)] tiny:w-[min(7svh,15vw)]",
+              "data-[interactive=true]:cursor-pointer",
+              // Dimmed card by card, never on the hand: opacity there would
+              // form a stacking context and trap a flying card under the next
+              // seat.
+              isLocked && !isEndStage && "opacity-60",
             )}
+            data-interactive={canInteract && !isLocked}
+            onClick={() => canInteract && !isLocked && onCardClick?.(index)}
           >
-            {/* No whileHover here: this is the layoutId projection node, and
-                a hover pose on it fights the flight projection for the same
-                transform (the Gecko skip/stuck-pose class). The brightness
-                cue in the classes is the hover feedback. */}
-            <CardFlight
-              key={card.id}
-              layoutId={card.id}
-              transition={
-                dealtThisCommit && !reducedMotion
-                  ? {
-                      layout: {
-                        type: "tween",
-                        duration: 0.65,
-                        ease: [0.55, 0.06, 0.19, 0.98],
-                        delay: (tableIndex * 80 + index * 40) / 1000,
-                      },
-                    }
-                  : undefined
-              }
-              className={cn(
-                "absolute inset-0 rounded-card",
-                "data-[interactive=true]:cursor-pointer",
-                "data-[interactive=true]:hover:filter-[brightness(1.15)]",
-              )}
-              data-interactive={canInteract && !isLocked}
-              onClick={() => canInteract && !isLocked && onCardClick?.(index)}
-            >
-              <AnimatePresence>
-                {/* Your own selection — accent ring; the badge icon (eye =
+            <AnimatePresence>
+              {/* Your own selection — accent ring; the badge icon (eye =
                     peek, arrows = swap, equals = match) says which action,
                     never the hue. The near-white ring-offset casing keeps the
                     accent ring legible on a red card back (bg-accent) — without
                     it, red-on-red made the selection invisible. */}
-                {isSelected && (
-                  <motion.div
-                    key="sel-ring"
-                    className={cn(
-                      CARD_RING_GEOMETRY,
-                      // Layered casing: a 2px near-white (accent-ink) band hugs
-                      // the card edge, then a 3px accent band beyond it. The
-                      // white separator is what makes the accent ring legible on
-                      // a red card back (plain ring-accent was red-on-red).
-                      "shadow-[0_0_0_2px_hsl(var(--accent-ink)),0_0_0_5px_hsl(var(--accent))]",
-                    )}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.15, ease: "easeOut" }}
-                  >
-                    {isMatchSelected && <SlotBadge icon={Equal} />}
-                    {isAbilityPeekSelected && <SlotBadge icon={Eye} />}
-                    {isAbilitySwapSelected && (
-                      <SlotBadge icon={ArrowLeftRight} />
-                    )}
-                  </motion.div>
-                )}
-                {/* Someone else's peek — informational ink ring + eye badge. */}
-                {showPeekIndicator && (
-                  <motion.div
-                    key="peek-indicator"
-                    className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                  >
-                    <SlotBadge icon={Eye} />
-                  </motion.div>
-                )}
-                {/* Someone else's swap — informational ink ring + arrows badge. */}
-                {showSwapIndicator && (
-                  <motion.div
-                    key="swap-indicator"
-                    className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                  >
-                    <SlotBadge icon={ArrowLeftRight} />
-                  </motion.div>
-                )}
-                {/* A penalty card just landed here — informational ink ring +
+              {isSelected && (
+                <motion.div
+                  key="sel-ring"
+                  className={cn(
+                    CARD_RING_GEOMETRY,
+                    // Layered casing: a 2px near-white (accent-ink) band hugs
+                    // the card edge, then a 3px accent band beyond it. The
+                    // white separator is what makes the accent ring legible on
+                    // a red card back (plain ring-accent was red-on-red).
+                    "shadow-[0_0_0_2px_hsl(var(--accent-ink)),0_0_0_5px_hsl(var(--accent))]",
+                  )}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.15, ease: "easeOut" }}
+                >
+                  {isMatchSelected && <SlotBadge icon={Equal} />}
+                  {isAbilityPeekSelected && <SlotBadge icon={Eye} />}
+                  {isAbilitySwapSelected && <SlotBadge icon={ArrowLeftRight} />}
+                </motion.div>
+              )}
+              {/* Someone else's peek — informational ink ring + eye badge. */}
+              {showPeekIndicator && (
+                <motion.div
+                  key="peek-indicator"
+                  className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  <SlotBadge icon={Eye} />
+                </motion.div>
+              )}
+              {/* Someone else's swap — informational ink ring + arrows badge. */}
+              {showSwapIndicator && (
+                <motion.div
+                  key="swap-indicator"
+                  className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  <SlotBadge icon={ArrowLeftRight} />
+                </motion.div>
+              )}
+              {/* A penalty card just landed here — informational ink ring +
                     plus badge, shown to everyone (a card was added). */}
-                {showPenaltyIndicator && (
-                  <motion.div
-                    key="penalty-indicator"
-                    className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                  >
-                    <SlotBadge icon={Plus} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <PlayingCard
-                card={isFaceUp ? (cardToRender as Card) : undefined}
-                faceDown={!isFaceUp}
-                className="h-full w-full"
-              />
-            </CardFlight>
-          </div>
+              {showPenaltyIndicator && (
+                <motion.div
+                  key="penalty-indicator"
+                  className={cn(CARD_RING_GEOMETRY, "ring-[2px] ring-ink")}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  <SlotBadge icon={Plus} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </TableCard>,
         );
       })}
     </HandGrid>

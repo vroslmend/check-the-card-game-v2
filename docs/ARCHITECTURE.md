@@ -28,7 +28,7 @@ Four things hold everywhere:
 - `client/lib/socket.ts` is the one socket. `client/lib/actors.ts` has the three requests that wait for a reply.
 - `client/components/game/` is the lobby, table and results, starting at `GameUI`. Beside it, `cards/` draws cards, `modals/` has the create, join and invite forms, and `ui/` the shared controls.
 
-Components animate with `motion/react`, dialogs and tooltips with CSS classes from `tw-animate-css`. A card's `layoutId` is its id, so when that id turns up elsewhere the card travels there, at the pace set in `client/lib/card-motion.ts`.
+Components animate with `motion/react`, dialogs and tooltips with CSS classes from `tw-animate-css`. Cards on the table do not use it. `client/components/cards/CardStage.tsx` notes where every card is before and after an update and flies the ones that moved, on paths from `client/lib/card-paths.ts` that keep two trading cards apart. Card and seat sizes come from the `.table-sizes` block in `client/app/globals.css`.
 
 ## 2. One move, from click to every screen
 

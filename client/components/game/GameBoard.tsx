@@ -8,20 +8,24 @@ import {
 } from "@/context/GameUIContext";
 import { TableArea } from "./TableArea";
 import PlayerHandStrip from "./PlayerHandStrip";
-import { GameStage, PlayerActionType, type PublicCard } from "shared-types";
+import { GameStage, PlayerActionType, type Player } from "shared-types";
 import { cn } from "@/lib/utils";
 import { ActionController } from "./ActionController";
-import { ActionControllerView } from "./ActionControllerView";
+import ActionBarComponent from "./ActionBarComponent";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RoundSummary } from "./RoundSummary";
 import { GameHeader } from "./GameHeader";
+import { CardStage } from "../cards/CardStage";
 import SidePanel from "@/components/layout/SidePanel";
+import LoadingOrError from "@/components/layout/LoadingOrError";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useCheckMoment, CheckStamp } from "./CheckMoment";
 import { usePenaltyMoment, PenaltyStamp } from "./PenaltyMoment";
 import { useAbilityMoment, AbilityStamp } from "./AbilityMoment";
 import { useMatchMoment, MatchStamp } from "./MatchMoment";
 import { GameEventCaption } from "./GameEventCaption";
+
+const SEAT = "flex w-[var(--seat)] shrink-0 justify-center";
 
 const selectIsDisconnected = (state: UIMachineSnapshot) =>
   state.matches({ inGame: "disconnected" });
@@ -85,12 +89,6 @@ const GameStateError = ({
   );
 };
 
-const LoadingIndicator = () => (
-  <div className="flex items-center justify-center h-screen w-full bg-ground">
-    <p className="font-game text-ink-muted">Loading Game...</p>
-  </div>
-);
-
 // Shown to a player who is out for this round after timing out or sitting out
 // the deal while disconnected. Dismissible so they can spectate instead.
 const ForfeitNotice = ({ onLeave }: { onLeave: () => void }) => {
@@ -124,7 +122,7 @@ const ForfeitNotice = ({ onLeave }: { onLeave: () => void }) => {
   );
 };
 
-export function GameBoard() {
+export function GameBoard({ dealOnMount = false }: { dealOnMount?: boolean }) {
   const { send } = useUIActorRef();
   const {
     gameState,
@@ -139,11 +137,7 @@ export function GameBoard() {
   const abilityMoment = useAbilityMoment();
   const matchMoment = useMatchMoment();
   const reducedMotion = useReducedMotion();
-  // Height, not width. The cards are already height-aware, so on a short
-  // screen they shrink while the furniture around them keeps its full budget
-  // and the board overflows. Below this the seats drop to their one-line
-  // header and the caption rail retires, which is worth about 90px.
-  const shortViewport = useMediaQuery("(max-height: 1000px)");
+  const wide = useMediaQuery("(min-width: 640px)");
 
   // The round-ending broadcast both moves the last card and flips the stage:
   // mounting the end sheet immediately buries a flight ~0.3s into its 0.65s
@@ -167,18 +161,13 @@ export function GameBoard() {
   const endScene = isEndStage && tableSettled;
 
   if (!localPlayerId || !gameState) {
-    return <LoadingIndicator />;
+    return <LoadingOrError message="Finding your table" />;
   }
 
   const isDealing = gameState.gameStage === GameStage.DEALING;
 
-  const dealingDeck: PublicCard[] = isDealing
-    ? Object.values(gameState.players).flatMap((p) =>
-        p.hand
-          .filter((c): c is PublicCard => c !== null)
-          .map((card) => ({ id: card.id, facedown: true as const })),
-      )
-    : [];
+  // The deal has not reached the hands yet: show the empty slots it will fill.
+  const handOf = (p: Player) => (isDealing ? p.hand.map(() => null) : p.hand);
 
   const drawnCardData = playerWithPendingCard?.pendingDrawnCard?.card;
 
@@ -201,18 +190,21 @@ export function GameBoard() {
     .map((id) => gameState.players[id])
     .filter((p): p is NonNullable<typeof p> => !!p && p.id !== localPlayerId);
 
-  // Dense the opponent band once the table is tightly set: 3+ opponents in
-  // play, or 4+ seats total at the reveal (where the local hand joins the
-  // band). Below that, seats render at their regular full size, so the 2-4
-  // player experience is unchanged.
-  const totalPlayers = Object.keys(gameState.players).length;
-  const denseBand = endScene ? totalPlayers >= 4 : opponentPlayers.length >= 3;
-  // The one-line seat header is driven by height as well as by seat count: it
-  // is the same trade either way, the status text moving to an icon so the
-  // chip's ~29px comes back, and it costs twice on a two player board and six
-  // times on a full one.
-  const compactSeats = denseBand || shortViewport;
+  // How the seats across the table are laid out. globals.css works out every
+  // card size from these and from the room the board really has.
+  const bandSeats = opponentPlayers.length + (endScene ? 1 : 0);
+  const perRow =
+    wide || bandSeats <= 3 ? Math.max(1, bandSeats) : bandSeats === 4 ? 2 : 3;
   const localPlayerData = gameState.players[localPlayerId];
+  const tableShape = {
+    "--per-row": perRow,
+    "--rows": Math.ceil(bandSeats / perRow) || 1,
+    "--smaller": bandSeats <= 2 ? 1 : bandSeats === 3 ? 0.9 : 0.8,
+    "--own-columns": Math.max(
+      2,
+      Math.ceil((localPlayerData?.hand.length ?? 0) / 2),
+    ),
+  } as React.CSSProperties;
 
   const handlePlayAgain = () => {
     send({ type: PlayerActionType.PLAY_AGAIN });
@@ -231,7 +223,7 @@ export function GameBoard() {
           up and down indefinitely. The end scene now makes room with real
           layout (row order + hidden rows) instead of a transform. */}
       <motion.div
-        className="relative flex-1 grid grid-rows-[auto_auto_1fr_auto_auto]"
+        className="relative flex min-h-0 flex-1 flex-col"
         animate={{ scale: checkMoment && !reducedMotion ? 0.92 : 1 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
         style={{ transformOrigin: "center" }}
@@ -246,134 +238,97 @@ export function GameBoard() {
         />
 
         <ActionController>
-          <div className="contents">
-            {/* End scene: the caption and action rows retire, and the grid
-                reorders — opponents, then YOUR revealed hand, then the piles
-                sinking into the leftover row under the results panel. Pure
-                CSS order: the layoutId cards glide once and settle. */}
-            {!endScene && <GameEventCaption />}
-            {/* Opponents area */}
+          <CardStage
+            className="table-room min-h-0 flex-1"
+            dealOnMount={dealOnMount}
+            reducedMotion={!!reducedMotion}
+          >
+            {/* Five rows: caption, the seats across the table, the piles, your
+                own hand, the action bar. At the reveal your hand moves up into
+                the band, and the piles and the bar give their rows to the
+                results panel. */}
             <div
-              className={cn(
-                "flex justify-center items-center py-2 tiny:py-0.5",
-                endScene && "order-1",
-              )}
+              className="table-sizes grid h-full grid-rows-[auto_auto_minmax(0,1fr)_auto_auto]"
+              data-end={endScene || undefined}
+              style={tableShape}
             >
-              {opponentPlayers.length > 0 || endScene ? (
-                <div
-                  className={cn(
-                    "w-full flex flex-wrap justify-evenly",
-                    // The wider x-gap is what deterministically wraps the dense
-                    // seats (3 per row at 393px) instead of cramming a fourth.
-                    denseBand ? "gap-x-3 gap-y-2" : "gap-2",
-                  )}
-                >
-                  {opponentPlayers.map((op, i) => (
+              {!endScene && <GameEventCaption />}
+              <div
+                className={cn(
+                  "flex w-full flex-wrap justify-center gap-y-2 px-3 pt-3 tiny:gap-y-1 tiny:pt-1.5",
+                  // Centred in the half the results leave free.
+                  endScene && "order-1 min-h-[var(--free)] content-center py-0",
+                )}
+              >
+                {opponentPlayers.map((op, i) => (
+                  // Equal seats, so a hand that grows by a penalty card makes
+                  // room inside its own and moves nobody else's.
+                  <div key={op.id} className={SEAT}>
                     <PlayerHandStrip
-                      key={op.id}
-                      player={{
-                        ...op,
-                        hand: isDealing ? [] : op.hand,
-                      }}
+                      player={{ ...op, hand: handOf(op) }}
                       isLocalPlayer={false}
                       isCurrentTurn={gameState.currentPlayerId === op.id}
                       tableIndex={i}
-                      compact={compactSeats}
-                      denseCards={denseBand}
+                      inBand
                     />
-                  ))}
-                  {/* At the reveal the local hand joins the band as a final
-                      dense seat, so every hand lands on the table together
-                      above the results sheet. During play it lives in its own
-                      row below (full size). */}
-                  {endScene && localPlayerData && (
+                  </div>
+                ))}
+                {endScene && localPlayerData && (
+                  <div className={SEAT}>
                     <PlayerHandStrip
-                      key={localPlayerData.id}
                       player={localPlayerData}
                       isLocalPlayer
                       isCurrentTurn={false}
                       tableIndex={opponentPlayers.length}
-                      compact={compactSeats}
-                      denseCards={denseBand}
+                      inBand
                     />
-                  )}
-                </div>
-              ) : (
-                <p className="font-game text-ink-muted">
-                  Waiting for opponents...
-                </p>
-              )}
-            </div>
+                  </div>
+                )}
+                {bandSeats === 0 && (
+                  <p className="font-game text-ink-muted">
+                    Waiting for opponents...
+                  </p>
+                )}
+              </div>
 
-            {/* Table Area - takes up remaining space. Extra vertical padding
-                gives the center decks breathing room from the opponent band
-                above and the local hand below (they read cramped without it);
-                the 1fr row absorbs it, and the @md guard keeps it modest on
-                dense phone layouts. */}
-            <div
-              className={cn(
-                // min-h-0 so the 1fr track can actually give. Grid items floor
-                // at their content's min height by default, so the one row
-                // meant to absorb slack could not, and fractional card heights
-                // (15vw on an aspect-[5/7]) left the board a pixel or two over
-                // its frame with nowhere to put it.
-                "flex min-h-0 items-center justify-center @container",
-                endScene ? "order-3" : shortViewport ? "py-2" : "py-4 @md:py-6",
-              )}
-            >
-              <TableArea drawnCard={drawnCardData} dealingDeck={dealingDeck} />
-            </div>
-
-            {/* Local player area. At the reveal the local hand moves up into
-                the opponents band, so this row is left empty (the grid track
-                collapses) rather than duplicating the hand. */}
-            <div
-              className={cn(
-                "flex flex-col items-center justify-center py-2 tiny:py-0.5",
-                endScene && "order-2",
-              )}
-            >
-              {!endScene && localPlayerData ? (
-                <PlayerHandStrip
-                  player={{
-                    ...localPlayerData,
-                    hand: isDealing ? [] : localPlayerData.hand,
-                  }}
-                  isLocalPlayer={true}
-                  isCurrentTurn={isMyTurn}
-                  tableIndex={opponentPlayers.length}
-                  compact={compactSeats}
-                  // Your own hand stays regular size, because it is the one
-                  // you act on. The exception is a crowded table on a short
-                  // screen: at six players a phone cannot afford both a
-                  // wrapped opponent band and a full size hand, and a hand
-                  // that does not fit is worse than a smaller one.
-                  denseCards={denseBand && shortViewport}
-                />
-              ) : null}
-            </div>
-            {/* Action bar: fixed-height row so its changing content (button
-                sets, prompt, countdown) never resizes the 1fr table row
-                above — that reflow was the board visibly shifting up/down on
-                every phase change. Retired for the end scene (it would be an
-                empty pill floating under the results panel). */}
-            {!endScene && (
               <div
                 className={cn(
-                  // pb-2 goes on a short screen: the bar's own content is
-                  // 114px against this row's 112, so the padding was pushing
-                  // the last two pixels out through the bottom of the board.
-                  "flex items-center justify-center pb-2 short:pb-0",
-                  // The bar's own content is 112px: the pill, then the
-                  // fixed prompt slot, then the countdown rail. h-32 is
-                  // headroom, and headroom is the first thing to go.
-                  shortViewport ? "h-28 tiny:h-24" : "h-28 @md:h-32",
+                  "flex min-h-0 items-center justify-center transition-opacity duration-300",
+                  // The piles would only peek out from behind the results.
+                  endScene && "order-3 opacity-0",
                 )}
               >
-                <ActionControllerView />
+                <TableArea drawnCard={drawnCardData} />
               </div>
-            )}
-          </div>
+
+              <div
+                className={cn(
+                  "flex justify-center sideways:pb-3",
+                  endScene && "order-2",
+                )}
+              >
+                {!endScene && localPlayerData && (
+                  <PlayerHandStrip
+                    player={{
+                      ...localPlayerData,
+                      hand: handOf(localPlayerData),
+                    }}
+                    isLocalPlayer
+                    isCurrentTurn={isMyTurn}
+                    tableIndex={opponentPlayers.length}
+                  />
+                )}
+              </div>
+
+              {/* Fixed height, so changing buttons and words never move the
+                  table above them. */}
+              {!endScene && (
+                <div className="flex h-32 items-end justify-center pb-2 tiny:h-[5.25rem] tiny:pb-1 sideways:absolute sideways:bottom-3 sideways:left-[calc(50%+var(--own)*var(--own-columns)/2+1.75rem)] sideways:right-2 sideways:h-auto sideways:pb-0">
+                  <ActionBarComponent />
+                </div>
+              )}
+            </div>
+          </CardStage>
         </ActionController>
       </motion.div>
 
@@ -391,6 +346,7 @@ export function GameBoard() {
             playerWins={gameState.playerWins ?? {}}
             playerTotals={gameState.playerTotals ?? {}}
             rematchVotes={gameState.rematchVotes ?? []}
+            scoring={gameStage === GameStage.SCORING}
             onPlayAgain={handlePlayAgain}
             onRequestPlayAgain={handleRequestPlayAgain}
             onLeave={() => send({ type: "LEAVE_GAME" })}

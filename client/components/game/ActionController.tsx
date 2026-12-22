@@ -14,8 +14,16 @@ import {
   useUIActorRef,
   type UIMachineSnapshot,
 } from "@/context/GameUIContext";
-import { GameStage, TurnPhase, PlayerActionType, CardRank } from "shared-types";
-import { Action } from "./ActionBarComponent";
+import {
+  GameStage,
+  TurnPhase,
+  PlayerActionType,
+  CardRank,
+  Suit,
+  type Card,
+} from "shared-types";
+import type { Action } from "./ActionBarComponent";
+import { HOLD_MS } from "./ActionButton";
 import {
   createDrawDeckAction,
   createDrawDiscardAction,
@@ -26,8 +34,6 @@ import {
   createConfirmAbilityAction,
   createSkipAbilityAction,
   createReadyForPeekAction,
-  createPlayerReadyAction,
-  createStartGameAction,
 } from "./ActionFactories";
 import { isDrawnCard } from "@/lib/types";
 import { play } from "@/lib/sounds";
@@ -36,6 +42,24 @@ const MATCHING_STAGE_DURATION_MS = 5000;
 // Must match the server's PEEK_DURATION_MS / ABILITY_PEEK_VIEW_DURATION_MS.
 const INITIAL_PEEK_DURATION_MS = 10000;
 const ABILITY_PEEK_DURATION_MS = 5000;
+
+const RANK_NAMES: Partial<Record<CardRank, string>> = {
+  [CardRank.Ace]: "Ace",
+  [CardRank.Ten]: "10",
+  [CardRank.Jack]: "Jack",
+  [CardRank.Queen]: "Queen",
+  [CardRank.King]: "King",
+};
+const rankText = (rank: CardRank): string => RANK_NAMES[rank] ?? rank;
+
+const SUIT_SYMBOLS: Record<Suit, string> = {
+  [Suit.Hearts]: "♥",
+  [Suit.Diamonds]: "♦",
+  [Suit.Clubs]: "♣",
+  [Suit.Spades]: "♠",
+};
+const cardText = (card: Card) =>
+  `${card.rank === CardRank.Ten ? "10" : card.rank}${SUIT_SYMBOLS[card.suit]}`;
 
 type ActionControllerContextType = {
   matchAttempt: { cardIndex: number } | null;
@@ -82,9 +106,10 @@ const selectActionControllerProps = (state: UIMachineSnapshot) => {
       matchingOpportunity: null,
       abilityContext: null,
       isAbilityPlayer: false,
-      isGameMaster: false,
       canDrawFromDiscard: false,
-      allPlayersReady: false,
+      topDiscardText: "",
+      topDiscardRank: "",
+      currentPlayerName: null as string | null,
       hasPassedMatch: false,
       isAbilitySelecting: false,
       decidingPlayerName: null as string | null,
@@ -134,7 +159,6 @@ const selectActionControllerProps = (state: UIMachineSnapshot) => {
     matchingOpportunity: currentGameState.matchingOpportunity,
     abilityContext: currentAbilityContext,
     isAbilityPlayer: currentAbilityContext?.playerId === localPlayerId,
-    isGameMaster: currentGameState.gameMasterId === localPlayerId,
     canDrawFromDiscard:
       isMyTurn &&
       !localPlayer?.pendingDrawnCard &&
@@ -142,9 +166,11 @@ const selectActionControllerProps = (state: UIMachineSnapshot) => {
       !isSpecialCard &&
       !currentGameState.discardPileIsSealed &&
       !currentGameState.discardTopIsLocked,
-    allPlayersReady: Object.values(currentGameState.players).every(
-      (p) => p.isReady,
-    ),
+    topDiscardText: topDiscardCard ? cardText(topDiscardCard) : "",
+    topDiscardRank: topDiscardCard ? rankText(topDiscardCard.rank) : "",
+    currentPlayerName:
+      currentGameState.players[currentGameState.currentPlayerId ?? ""]?.name ??
+      null,
     hasPassedMatch,
     isAbilitySelecting,
     decidingPlayerName,
@@ -171,56 +197,33 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
   const [matchAttempt, setMatchAttempt] = useState<{
     cardIndex: number;
   } | null>(null);
-  const [callCheckProgress, setCallCheckProgress] = useState(0);
   const [isHoldingCallCheck, setIsHoldingCallCheck] = useState(false);
-  const callCheckIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const endCallCheckHold = useCallback(() => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    setIsHoldingCallCheck(false);
+  }, []);
 
   useEffect(() => {
     setMatchAttempt(null);
-    setCallCheckProgress(0);
-    setIsHoldingCallCheck(false);
-    if (callCheckIntervalRef.current)
-      clearInterval(callCheckIntervalRef.current);
-  }, [props.gameStage, props.isMyTurn]);
-
-  const clearCallCheckTimers = useCallback(() => {
-    setIsHoldingCallCheck(false);
-    if (callCheckIntervalRef.current)
-      clearInterval(callCheckIntervalRef.current);
-    callCheckIntervalRef.current = null;
-  }, []);
+    endCallCheckHold();
+    return endCallCheckHold;
+  }, [props.gameStage, props.isMyTurn, endCallCheckHold]);
 
   const sendEvent = send;
 
-  // Event-free core so the keyboard path (hold Space) can drive the same
-  // hold the pointer does.
+  // The pointer and the Space key drive the same hold. The button fills in CSS
+  // over the same second, so nothing here renders while it is held.
   const beginCallCheckHold = useCallback(() => {
-    if (!props.isMyTurn) return;
+    if (!props.isMyTurn || holdTimer.current) return;
     setIsHoldingCallCheck(true);
-    setCallCheckProgress(0);
-
-    callCheckIntervalRef.current = setInterval(() => {
-      setCallCheckProgress((prev) => {
-        const newProgress = prev + 4;
-        if (newProgress >= 100) {
-          clearCallCheckTimers();
-          sendEvent({ type: PlayerActionType.CALL_CHECK });
-          return 100;
-        }
-        return newProgress;
-      });
-    }, 40);
-  }, [props.isMyTurn, sendEvent, clearCallCheckTimers]);
-
-  const handleStartCallCheckHold = useCallback<
-    React.PointerEventHandler<HTMLButtonElement>
-  >(() => beginCallCheckHold(), [beginCallCheckHold]);
-
-  const handleEndCallCheckHold = useCallback<
-    React.PointerEventHandler<HTMLButtonElement>
-  >(() => {
-    clearCallCheckTimers();
-  }, [clearCallCheckTimers]);
+    holdTimer.current = setTimeout(() => {
+      endCallCheckHold();
+      sendEvent({ type: PlayerActionType.CALL_CHECK });
+    }, HOLD_MS);
+  }, [props.isMyTurn, sendEvent, endCallCheckHold]);
 
   const getActions = useCallback((): Action[] => {
     const {
@@ -229,8 +232,6 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
       turnPhase,
       abilityContext,
       isAbilityPlayer,
-      isGameMaster,
-      allPlayersReady,
       isMyTurn,
       matchingOpportunity,
       hasPassedMatch,
@@ -256,45 +257,9 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
           }),
         );
       }
-      // The progress button animates the countdown itself; here we only need
-      // the starting point and remaining duration. startTimestamp is on the
-      // SERVER's clock — convert through the tracked offset so every client
-      // counts down from the same instant regardless of device clock skew.
-      // Prefer the server-shipped window length; fall back to the local
-      // constant only for older payloads. This is what keeps the bar from
-      // ending early when the server's env-configured duration differs.
-      const windowMs =
-        matchingOpportunity.durationMs ?? MATCHING_STAGE_DURATION_MS;
-      const startTs = matchingOpportunity.startTimestamp ?? props.serverNow;
-      // Receipt-anchored deadline. (serverNow − startTs) is how far the server
-      // was INTO the window when it sent this broadcast — both are the server's
-      // OWN clock, so their difference is exact regardless of device-clock skew.
-      // Count the rest of the window down from when THIS client received the
-      // broadcast (lastStateReceivedAt). This sidesteps serverClockOffset
-      // entirely — and its 1500ms jitter gate — which is what let the short 5s
-      // ring drift to ~75% while long turn timers looked fine. Only the one-way
-      // network latency (small) is unaccounted for.
-      const serverElapsedAtBroadcast = Math.max(0, props.serverNow - startTs);
-      const remainingAtBroadcast = Math.max(
-        0,
-        windowMs - serverElapsedAtBroadcast,
-      );
-      const expireAt =
-        (props.lastStateReceivedAt || Date.now()) + remainingAtBroadcast;
-      const remainingMs = Math.max(0, expireAt - Date.now());
-      const progressPercent = Math.min(
-        ((windowMs - remainingMs) / windowMs) * 100,
-        100,
-      );
       actions.push(
-        createPassMatchAction(
-          () => sendEvent({ type: PlayerActionType.PASS_ON_MATCH_ATTEMPT }),
-          progressPercent,
-          remainingMs,
-          false,
-          hasPassedMatch,
-          expireAt,
-          windowMs,
+        createPassMatchAction(() =>
+          sendEvent({ type: PlayerActionType.PASS_ON_MATCH_ATTEMPT }),
         ),
       );
       return actions;
@@ -328,6 +293,7 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
           createConfirmAbilityAction(
             () => sendEvent({ type: "CONFIRM_ABILITY_ACTION" }),
             confirmLabel,
+            selected > 1 ? `Look at ${selected}` : "Look",
             isDisabled,
           ),
         );
@@ -349,6 +315,7 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
           createConfirmAbilityAction(
             () => sendEvent({ type: "CONFIRM_ABILITY_ACTION" }),
             "Confirm Swap",
+            "Swap",
             isDisabled,
           ),
         );
@@ -363,21 +330,6 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
     }
 
     switch (gameStage) {
-      case GameStage.WAITING_FOR_PLAYERS:
-        if (!localPlayer.isReady)
-          actions.push(
-            createPlayerReadyAction(() =>
-              sendEvent({ type: PlayerActionType.DECLARE_LOBBY_READY }),
-            ),
-          );
-        if (isGameMaster)
-          actions.push(
-            createStartGameAction(
-              () => sendEvent({ type: PlayerActionType.START_GAME }),
-              !allPlayersReady,
-            ),
-          );
-        break;
       case GameStage.PLAYING:
       case GameStage.FINAL_TURNS:
         if (isMyTurn) {
@@ -390,8 +342,9 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
             );
             if (canDrawFromDiscard)
               actions.push(
-                createDrawDiscardAction(() =>
-                  sendEvent({ type: PlayerActionType.DRAW_FROM_DISCARD }),
+                createDrawDiscardAction(
+                  () => sendEvent({ type: PlayerActionType.DRAW_FROM_DISCARD }),
+                  props.topDiscardText,
                 ),
               );
           }
@@ -410,12 +363,8 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
           ) {
             actions.push(
               createCallCheckAction(
-                handleStartCallCheckHold,
-                handleEndCallCheckHold,
-                handleEndCallCheckHold,
-                callCheckProgress,
-                0,
-                false,
+                beginCallCheckHold,
+                endCallCheckHold,
                 isHoldingCallCheck,
               ),
             );
@@ -441,11 +390,10 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
   }, [
     props,
     matchAttempt,
-    callCheckProgress,
     isHoldingCallCheck,
     sendEvent,
-    handleStartCallCheckHold,
-    handleEndCallCheckHold,
+    beginCallCheckHold,
+    endCallCheckHold,
   ]);
 
   const getPromptText = useCallback((): string | null => {
@@ -466,55 +414,57 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
         matchingOpportunity.remainingPlayerIDs.includes(localPlayer.id) &&
         !hasPassedMatch
       ) {
-        return "Select a card from your hand to attempt a match, or pass.";
+        return matchAttempt
+          ? "Match it, or tap a different card"
+          : `Got another ${props.topDiscardRank}? Tap it to match`;
       }
-      return "Waiting for the matching window to close…";
+      return "Waiting for the others to match or pass";
     }
     if (abilityContext && isAbilityPlayer && isAbilitySelecting) {
-      const {
-        stage,
-        selectedPeekTargets,
-        maxPeekTargets,
-        selectedSwapTargets,
-      } = abilityContext;
+      const { stage, maxPeekTargets, selectedSwapTargets } = abilityContext;
       if (stage === "peeking") {
-        const selected = selectedPeekTargets?.length ?? 0;
-        const required = maxPeekTargets ?? 0;
-        return `PEEK: Select ${selected}/${required} card(s).`;
+        const most = maxPeekTargets ?? 1;
+        return most > 1
+          ? `Tap up to ${most} cards to look at, yours or theirs`
+          : "Tap a card to look at, yours or theirs";
       }
       if (stage === "swapping") {
-        const selected = selectedSwapTargets?.length ?? 0;
-        return `SWAP: Select ${selected}/2 cards to swap.`;
+        const picked = selectedSwapTargets?.length ?? 0;
+        if (picked === 0) return "Tap two cards to swap, yours or theirs";
+        return picked === 1 ? "Tap the card to swap it with" : null;
       }
+    }
+    if (props.peekExpireAt && props.turnPhase === TurnPhase.ABILITY) {
+      return "Remember what you see";
     }
     if (isMyTurn && isDrawnCard(localPlayer.pendingDrawnCard)) {
-      if (localPlayer.pendingDrawnCard.source === "deck") {
-        return "Swap with a card in your hand or discard the drawn card.";
-      } else {
-        return "You must swap the card from the discard pile with a card in your hand.";
-      }
+      const { card } = localPlayer.pendingDrawnCard;
+      const drawn = "rank" in card ? rankText(card.rank) : "card";
+      return localPlayer.pendingDrawnCard.source === "deck"
+        ? `Tap a card to replace it, or discard the ${drawn}`
+        : `Tap the card you want to replace with the ${drawn}`;
     }
-
-    // Another player holds a drawn card: the spectator prompt slot carries
-    // the status line (the old chip floated unanchored under the slot).
     if (!isMyTurn && decidingPlayerName) {
-      return `${decidingPlayerName} is deciding…`;
+      return `${decidingPlayerName} is choosing what to do with a card`;
     }
 
     if (props.gameStage === GameStage.INITIAL_PEEK) {
-      // The bottom-two faces only appear once the peek window opens;
-      // peekExpireAt is set exactly while those initial-peek cards are
-      // visible. Before that there is nothing to memorize yet.
-      if (props.peekExpireAt) {
-        return "Memorize your bottom two cards!";
-      }
-      if (!localPlayer.isReady) {
-        return "Press Ready. Cards are revealed when everyone is ready.";
-      }
-      return "Waiting for other players to get ready…";
+      // peekExpireAt is set exactly while the bottom two are face up. Before
+      // that there is nothing to remember yet.
+      if (props.peekExpireAt) return "Remember your bottom two";
+      return localPlayer.isReady
+        ? "Waiting for everyone to be ready"
+        : "You get one look at your bottom two cards";
     }
+    if (props.gameStage === GameStage.FINAL_TURNS) {
+      if (isMyTurn) return "Your last turn";
+      if (props.currentPlayerName)
+        return `${props.currentPlayerName}'s last turn`;
+    }
+    if (!isMyTurn && props.currentPlayerName)
+      return `${props.currentPlayerName}'s turn`;
     return null;
-  }, [props]);
+  }, [props, matchAttempt]);
 
   const getTimedIndicator = useCallback(() => {
     const {
@@ -533,11 +483,31 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
     if (peekExpireAt && peekExpireAt > now) {
       return { expireAt: peekExpireAt, durationMs: peekDurationMs };
     }
+    if (matchingOpportunity) {
+      // Only for someone who can still match. serverNow and startTimestamp are
+      // both the server's clock, so their difference is how far into the window
+      // it was when it sent this, whatever this device's clock says. Count the
+      // rest down from when the message arrived.
+      if (
+        props.hasPassedMatch ||
+        !matchingOpportunity.remainingPlayerIDs.includes(
+          props.localPlayer?.id ?? "",
+        )
+      )
+        return null;
+      const windowMs =
+        matchingOpportunity.durationMs ?? MATCHING_STAGE_DURATION_MS;
+      const startedAt = matchingOpportunity.startTimestamp ?? props.serverNow;
+      const elapsed = Math.max(0, props.serverNow - startedAt);
+      return {
+        expireAt: (props.lastStateReceivedAt || now) + windowMs - elapsed,
+        durationMs: windowMs,
+      };
+    }
     // Turn-timer countdown, shown only to whoever must act on it: the current
     // player during draw/discard, the ability owner during abilities, and
     // everyone during the initial peek (that deadline is shared). Spectators
-    // get the status chips instead. The matching window renders its own
-    // countdown on the Pass button, so it is excluded here.
+    // read whose turn it is instead.
     // turnDeadline is a SERVER timestamp — convert it to this client's clock
     // so skewed devices neither hide the bar nor stretch it.
     const clientDeadline =
@@ -551,7 +521,6 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
       clientDeadline &&
       clientDeadline > now &&
       turnTimerMs > 0 &&
-      !matchingOpportunity &&
       isMyDeadline &&
       (gameStage === GameStage.PLAYING ||
         gameStage === GameStage.FINAL_TURNS ||
@@ -666,7 +635,7 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === " ") clearCallCheckTimers();
+      if (e.key === " ") endCallCheckHold();
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -679,7 +648,7 @@ export const ActionController: React.FC<{ children?: React.ReactNode }> = ({
     props,
     matchAttempt,
     beginCallCheckHold,
-    clearCallCheckTimers,
+    endCallCheckHold,
     sendEvent,
   ]);
 

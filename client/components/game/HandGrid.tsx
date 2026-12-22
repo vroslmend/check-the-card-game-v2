@@ -1,15 +1,15 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import React from "react";
 
 export interface HandGridProps {
   numItems: number;
+  /** own: the hand in front of you. band: one of the hands across the table. */
+  size: "own" | "band";
   children: React.ReactNode;
-  className?: string;
 }
 
-export const HandGrid = ({ numItems, children, className }: HandGridProps) => {
+export const HandGrid = ({ numItems, size, children }: HandGridProps) => {
   // 2x2 for the standard four-card hand; grows a column per two extra cards
   // (penalty cards from failed match attempts). The floor is one column, not
   // two: a hand collapsed to a single vertical pair keeps its vertical shape
@@ -18,10 +18,9 @@ export const HandGrid = ({ numItems, children, className }: HandGridProps) => {
 
   return (
     <div
-      className={cn("inline-grid gap-2 max-w-fit", className)}
-      style={{
-        gridTemplateColumns: `repeat(${numColumns}, minmax(0, 1fr))`,
-      }}
+      className="table-hand"
+      data-size={size}
+      style={{ "--columns": numColumns } as React.CSSProperties}
     >
       {children}
     </div>

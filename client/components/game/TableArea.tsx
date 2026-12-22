@@ -10,18 +10,15 @@ import {
   type PublicCard,
   TurnPhase,
   PlayerActionType,
-  Card,
   CardRank,
 } from "shared-types";
 import { VisualCardStack } from "../cards/VisualCardStack";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { PlayingCard } from "../cards/PlayingCard";
-import { CardFlight } from "../cards/CardFlight";
-import { cardTravelTransition } from "@/lib/card-motion";
+import { TableCard } from "../cards/TableCard";
+import { settlesIn } from "../cards/CardStage";
 
 export interface TableAreaProps {
   drawnCard?: PublicCard;
-  dealingDeck?: PublicCard[];
 }
 
 // Newest match announcement in the log, as a primitive id.
@@ -41,7 +38,6 @@ const selectLatestMatchLogId = (state: UIMachineSnapshot) => {
   return null;
 };
 
-const MATCH_FLIGHT_MS = 650; // cardTravelTransition duration — pulse on landing
 const MATCH_PULSE_MS = 400;
 
 /** Momentary token that fires when a NEW match lands (baselined on mount,
@@ -60,7 +56,7 @@ const useMatchPulse = (): string | null => {
     }
     if (latestId && latestId !== prevRef.current) {
       prevRef.current = latestId;
-      const arm = setTimeout(() => setPulse(latestId), MATCH_FLIGHT_MS);
+      const arm = setTimeout(() => setPulse(latestId), settlesIn());
       return () => clearTimeout(arm);
     }
     prevRef.current = latestId;
@@ -168,7 +164,7 @@ const selectTableAreaProps = (state: UIMachineSnapshot) => {
   };
 };
 
-export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
+export const TableArea = ({ drawnCard }: TableAreaProps) => {
   const { send } = useUIActorRef();
   const {
     deckSize,
@@ -188,7 +184,7 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
   const reduced = useReducedMotion();
 
   const handleDeckClick = () => {
-    if (canDrawFromDeck && dealingDeck.length === 0) {
+    if (canDrawFromDeck) {
       send({ type: PlayerActionType.DRAW_FROM_DECK });
     }
   };
@@ -212,25 +208,8 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
             faceDown
             canInteract={canDrawFromDeck}
             onClick={handleDeckClick}
-            className="w-[min(8vh,15vw)]"
+            className="w-[var(--own)]"
           />
-          {/* During DEALING every dealt card sits here with its layoutId, so
-              when the hands render on the next stage each card flies from the
-              deck to its grid slot instead of popping into place. */}
-          {dealingDeck.length > 0 && (
-            <div className="absolute bottom-0 left-1/2 w-[min(8vh,15vw)] aspect-[5/7] -translate-x-1/2 pointer-events-none">
-              {dealingDeck.map((card) => (
-                <motion.div
-                  key={card.id}
-                  layoutId={card.id}
-                  transition={cardTravelTransition}
-                  className="absolute inset-0"
-                >
-                  <PlayingCard faceDown className="w-full h-full" />
-                </motion.div>
-              ))}
-            </div>
-          )}
           {/* Reshuffle: two ghost backs fan out behind the pile and collapse
               back in — the deck visibly re-forms. No layout projection. */}
           <AnimatePresence>
@@ -242,7 +221,7 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
                 ].map(([rot, dx]) => (
                   <motion.span
                     key={rot}
-                    className="pointer-events-none absolute inset-0 -z-10 rounded-card bg-accent"
+                    className="pointer-events-none absolute inset-0 -z-10 rounded-playing bg-accent"
                     initial={{ opacity: 0.7, rotate: rot, x: dx }}
                     animate={{ opacity: 0, rotate: 0, x: 0 }}
                     exit={{ opacity: 0 }}
@@ -260,25 +239,14 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
 
       {/* The drawn-card slot keeps its full size even while empty so the deck
           and discard piles don't shift sideways on every draw/discard. */}
-      <div className="relative w-[min(8vh,15vw)] aspect-[5/7]">
-        {/* Single-owner layoutId handoff — no entrance/exit poses here. On
-            mount the card flies from the pile top that unmounted in the same
-            commit; on unmount the hand cell or discard top picks the layoutId
-            up and flies from this slot. Poses on layoutId elements
-            double-animate against the shared-layout crossfade (the old
-            draw/place flicker). */}
+      <div className="relative w-[var(--own)] aspect-[5/7]">
         {drawnCard && (
-          <CardFlight
+          <TableCard
             key={drawnCard.id}
-            layoutId={drawnCard.id}
-            className="absolute inset-0 z-10 overflow-hidden rounded-card"
-          >
-            <PlayingCard
-              card={"rank" in drawnCard ? (drawnCard as Card) : undefined}
-              faceDown={"facedown" in drawnCard}
-              className="w-full h-full"
-            />
-          </CardFlight>
+            id={drawnCard.id}
+            place="held"
+            card={"rank" in drawnCard ? drawnCard : undefined}
+          />
         )}
       </div>
 
@@ -293,7 +261,7 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
             isMatchTarget={matchWindowOpen}
             canInteract={canDrawFromDiscard || canDiscardDrawnCard}
             onClick={handleDiscardClick}
-            className="w-[min(8vh,15vw)]"
+            className="w-[var(--own)]"
           />
           {/* A match lands with one quiet accent beat at the point of impact
               (the PENALTY. stamp owns the failure case). */}
@@ -301,7 +269,7 @@ export const TableArea = ({ drawnCard, dealingDeck = [] }: TableAreaProps) => {
             {matchPulse && !reduced && (
               <motion.div
                 key={matchPulse}
-                className="pointer-events-none absolute inset-0 z-30 rounded-card ring-2 ring-accent"
+                className="pointer-events-none absolute inset-0 z-30 rounded-playing ring-2 ring-accent"
                 initial={{ opacity: 0.9, scale: 1 }}
                 animate={{ opacity: 0, scale: 1.12 }}
                 exit={{ opacity: 0 }}
