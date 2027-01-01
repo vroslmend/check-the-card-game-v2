@@ -13,7 +13,7 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "rimraf": "^6.1.5",
+    "rimraf": "^6.1.7",
     "typescript": "^5.9.3"
   },
   "dependencies": {
